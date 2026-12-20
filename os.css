@@ -538,3 +538,22 @@ body.navopen{overflow:hidden}
   .seg .btn, .seg button { padding: 7px 12px; }
   .results { inset-inline: 0; width: auto; max-width: calc(100vw - 24px); }
 }
+
+/* phase 6: desktop sidebar — larger, grouped in framed cards (same language as mobile) */
+@media (min-width: 961px) {
+  .shell { grid-template-columns: 300px 1fr; }
+  .side { padding: 20px 16px 16px; gap: 14px; }
+  .brand { padding: 6px 8px 10px; }
+  .brand b { font-size: 1.35rem; } .brand small { font-size: .85rem; }
+  .logo { width: 46px; height: 46px; border-radius: 13px; }
+  .nav { flex: 0 0 auto; gap: 10px; }
+  .nav a { font-size: 1.02rem; min-height: 46px; padding: 10px 14px; border-radius: 12px; }
+  .nav > a { border: 1px solid var(--line); }
+  .nav > a.on { border-color: transparent; }
+  .nav .ngrp { margin-top: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--paper2) 55%, transparent); }
+  .nav .ngrp summary { font-size: 1rem; color: var(--ink); min-height: 50px; padding: 12px 14px; font-weight: 700; }
+  .nav .ngrp[open] summary { border-bottom: 1px solid var(--line); }
+  .nav .ngrp-b { padding: 8px 8px 10px; gap: 4px; }
+  .yearcard { margin-top: auto; padding: 14px 16px; border-radius: 14px; }
+  .navset { font-size: 1.02rem; min-height: 48px; margin-top: 0; padding: 11px 14px; border-radius: 14px; }
+}
