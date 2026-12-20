@@ -1,6 +1,7 @@
 /* os-views.js: every page of دفتري, the private life dashboard */
 (function () {
   'use strict';
+  var TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var OS = window.OS, U = OS.u, h = U.h, svg = U.svg, V = OS.views;
   function S() { return OS.S; }
   var save = function () { OS.save(); };
@@ -234,7 +235,7 @@
     OS.tickHook = { el: pc, fn: function () { var c = U.$('#mini-clock'); if (c) c.textContent = OS.pomo.clock(OS.pomo.left()); } };
     right.append(card('بومودورو', pc));
 
-    var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: 'فكرة عابرة؟ اكتبها هنا (Ctrl+Enter للحفظ)' });
+    var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: 'فكرة عابرة؟ اكتبها هنا' + (TOUCH ? '' : ' (Ctrl+Enter للحفظ)') });
     function dump() { var v = ta.value.trim(); if (!v) return; S().notes.unshift({ id: U.uid(), kind: 'dump', text: v, at: Date.now() }); save(); ta.value = ''; U.toast('حُفظت في تفريغ الدماغ.'); }
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dump(); } });
     right.append(card('تفريغ سريع', h('div', null, ta, h('div', { class: 'row-end' }, btn('حفظ', dump)))));
@@ -614,7 +615,7 @@
   var nf = 'all';
   V.notes = function (root) {
     root.append(head('تفريغ الدماغ والملاحظات', 'أفرغ أولاً، ورتّب لاحقاً', [btn('+ ملاحظة', function () { editNote(); }, 'primary')]));
-    var ta = h('textarea', { rows: 3, dir: 'auto', placeholder: 'اكتب أي شيء يشغل بالك. كل سطر فكرة مستقلة. (Ctrl+Enter للحفظ)' });
+    var ta = h('textarea', { rows: 3, dir: 'auto', placeholder: 'اكتب أي شيء يشغل بالك. كل سطر فكرة مستقلة.' + (TOUCH ? '' : ' (Ctrl+Enter للحفظ)') });
     function dump() {
       var lines = ta.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       if (!lines.length) return;
