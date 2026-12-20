@@ -1,0 +1,21 @@
+{
+  "id": "/daftari/os.html",
+  "name": "دفتري",
+  "short_name": "دفتري",
+  "description": "دفتر شخصي للمهام والعادات والتركيز والتعلّم",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/daftari/os.html#today",
+  "scope": "/daftari/os.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F2EB",
+  "theme_color": "#145B53",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "/daftari/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/daftari/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/daftari/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/daftari/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
