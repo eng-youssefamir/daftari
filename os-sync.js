@@ -50,6 +50,21 @@
     var m = map[state] || map.idle; chip.textContent = m[0]; chip.title = m[1]; chip.className = 'pill sync s-' + state;
   }
   function setState(s) { state = s; paint(); OS.emit('syncstate'); }
+  /* Edits never wait in a separate queue: they are saved on this device first, and the whole document is what gets uploaded.
+     "Pending" = this device has changes the account has not received yet. It survives closing the page, so the next visit uploads them. */
+  function pending() {
+    if (!sess) return false;
+    var m = lsGet(META) || {}, s = S();
+    if (m.uid !== sess.user.id) return hasData();
+    return (s.updated || 0) > ((legacy ? m.pushed : m.upd) || 0);
+  }
+  var retryT = 0, retryN = 0;
+  function retryLater() {
+    clearTimeout(retryT);
+    var wait = [5, 15, 45, 120, 300][Math.min(retryN++, 4)] * 1000;
+    retryT = setTimeout(function () { if (sess && !paused && state !== 'wait' && pending()) reconcile(); }, wait);
+  }
+  function retryReset() { retryN = 0; clearTimeout(retryT); }
   /* The server numbers every save (rev, bumped by a trigger) so conflicts are settled by the server, not by device clocks.
      If supabase-phase2.sql has not been run yet, everything below falls back to the old timestamp comparison (legacy = true). */
   var legacy = false;
@@ -99,12 +114,12 @@
       pushing = false;
       if (r.conflict) { dirty = false; return reconcile(); }       /* someone saved in between: settle it from the server's numbers */
       lsSet(META, legacy ? { uid: sess.user.id, pushed: stamp } : { uid: sess.user.id, rev: r.rev, upd: stamp, ah: pl.ah, ph: pl.ph });
-      if (dirty) schedule(); else setState('ok');
-    }).catch(function (e) { pushing = false; if (noCol(e) && !legacy) { legacy = true; return push(); } lastErr = say(e); setState('off'); });
+      retryReset(); if (dirty) schedule(); else setState('ok');
+    }).catch(function (e) { pushing = false; if (noCol(e) && !legacy) { legacy = true; return push(); } lastErr = say(e); setState('off'); retryLater(); });
   }
   function schedule() { if (!sess || paused) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 2000); }
   OS.on('saved', schedule);
-  window.addEventListener('online', function () { if (sess && state === 'off') push(); });
+  window.addEventListener('online', function () { if (sess && !paused && state !== 'wait' && (state === 'off' || pending())) { retryReset(); reconcile(); } });
 
   function refresh() { if (OS.softRender) OS.softRender(); else OS.render(); }
   function markSynced(row) {
@@ -156,11 +171,11 @@
     return pull().then(function (row) {
       if (!row) { paused = false; lsSet(META, null); S().updated = S().updated || Date.now(); return push(); }
       var what = decide(row);
-      if (what === 'adopt') return adopt(row).then(function () { setState('ok'); });
+      if (what === 'adopt') return adopt(row).then(function () { retryReset(); setState('ok'); });
       if (what === 'push') { paused = false; return push(); }
       if (what === 'conflict') { conflictBox(row); return null; }
-      setState('ok'); return null;
-    }).catch(function (e) { lastErr = say(e); setState('off'); });
+      retryReset(); setState('ok'); return null;
+    }).catch(function (e) { lastErr = say(e); setState('off'); retryLater(); });
   }
 
   /* ---------- sign-in screen ---------- */
@@ -228,7 +243,7 @@
         h('div', { class: 'vact' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { showAuth('up'); } }, 'إنشاء حساب'), h('button', { class: 'btn', type: 'button', onclick: function () { showAuth('in'); } }, 'تسجيل الدخول')));
       return c;
     }
-    var st = { idle: 'متصل', ok: 'محفوظ في حسابك', sync: 'جارٍ الحفظ…', off: 'غير متصل: ' + (lastErr || 'سنعيد المحاولة'), wait: 'بانتظار اختيارك للبيانات', guest: '' }[state] || '';
+    var st = { idle: 'متصل', ok: 'محفوظ في حسابك', sync: 'جارٍ الحفظ…', off: 'غير متصل' + (pending() ? ': تعديلاتك محفوظة في هذا الجهاز وسنرفعها تلقائياً عند عودة الاتصال' : ': ' + (lastErr || 'سنعيد المحاولة')), wait: 'بانتظار اختيارك للبيانات', guest: '' }[state] || '';
     c.append(h('p', null, h('b', { text: sess.user.email, dir: 'ltr' }), h('span', { class: 'muted', text: ' · ' + st })),
       h('p', { class: 'muted fine', text: 'تُحفظ بياناتك في حسابك تلقائياً بعد كل تعديل، ولا يراها أحد غيرك. تبقى نسخة محلية في هذا الجهاز فتعمل بدون إنترنت.' }),
       h('div', { class: 'vact' },
@@ -243,7 +258,12 @@
     U.confirmBox('تسجيل الخروج؟ تأكد أن آخر تعديلاتك حُفظت.', function () {
       var go = function () { var t = sess && sess.access_token; if (t) api('/auth/v1/logout', { method: 'POST', token: t }).catch(function () { /* ignore */ }); drop();
         U.confirmBox('هل تمسح بيانات هذا الجهاز أيضاً؟ اختر «نعم» إن كان الجهاز مشتركاً: يُمسح كل ما يخص التطبيق هنا (البيانات واللقطات اليومية ونسخ الأمان ومفتاح الذكاء الاصطناعي). بياناتك باقية في حسابك.', function () { U.reset(U.seed()); U.wipeLocal(); OS.render(); showAuth(); }); setTimeout(function () { if (!wrap && !document.querySelector('dialog[open]')) { OS.render(); } }, 400); };
-      if (state === 'ok' || state === 'idle') go(); else push().then(go);
+      var unsynced = false, go2 = function () { if (unsynced) { var t = sess && sess.access_token; if (t) api('/auth/v1/logout', { method: 'POST', token: t }).catch(function () { /* ignore */ }); drop(); U.toast('خرجتَ من الحساب. بقيت بياناتك في هذا الجهاز ولم تُمسح لأن بعض التعديلات لم تُرفع بعد.'); OS.render(); showAuth(); } else go(); };
+      if (!pending()) { go(); return; }
+      push().then(function () {
+        if (!pending()) { go(); return; }
+        U.confirmBox('لا يوجد اتصال، وبعض تعديلاتك لم تُرفع إلى حسابك بعد. إن خرجتَ الآن فستبقى في هذا الجهاز ولن تُمسح، لكنها لن تصل إلى حسابك إلا بعد أن تسجّل الدخول مرة أخرى وتتصل. تخرج الآن؟', function () { unsynced = true; go2(); });
+      });
     });
   }
   function delAccount() {
