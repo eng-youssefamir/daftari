@@ -196,7 +196,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; backgr
 /* responsive */
 @media (max-width: 960px) {
   .shell { grid-template-columns: 1fr; }
-  .side { position: fixed; inset-block: 0; inset-inline-start: 0; width: 270px; z-index: 60; transform: translateX(100%); transition: transform .2s; box-shadow: 0 0 60px rgba(0,0,0,.5); }
+  .side { position: fixed; inset-block: 0; inset-inline-start: 0; width: 270px; z-index: 60; transform: translateX(calc(100% * var(--dir, 1))); transition: transform .2s; box-shadow: 0 0 60px rgba(0,0,0,.5); }
   .side.open { transform: none; }
   .menu { display: block; } .two, .two.even, .board { grid-template-columns: 1fr; }
   .top { padding: 10px 14px; } #q { width: 120px; } .view { padding: 18px 14px 100px; }
@@ -318,7 +318,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
 .legend { display: flex; gap: 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); } .legend span { display: inline-flex; align-items: center; gap: 5px; } .legend .dcell { width: 12px; height: 12px; cursor: default; }
 .dlist { display: grid; gap: 6px; }
 .drow { display: grid; grid-template-columns: 38px auto 1fr; gap: 10px; align-items: center; text-align: start; width: 100%; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 10px; padding: 8px 10px; font: inherit; cursor: pointer; transition: transform .15s, border-color .2s; }
-.drow:hover { transform: translateX(-3px); border-color: var(--accent); }
+.drow:hover { transform: translateX(calc(-3px * var(--dir, 1))); border-color: var(--accent); }
 .drow .dcell { width: 34px; height: 26px; color: #fff; font-weight: 700; font-size: .85rem; display: grid; place-items: center; cursor: pointer; }
 .drow .dn { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arows { display: grid; gap: 14px; margin-top: 10px; }
@@ -430,7 +430,7 @@ body::after { content: ""; position: fixed; inset: -30%; z-index: -1; pointer-ev
 body::before { animation-duration: 40s; } body::after { animation-duration: 52s; }
 .card, .stat, .scard, .pcard, .kcol, .calwrap, .note { border-color: var(--line); box-shadow: var(--shadow); }
 [data-theme="dark"] .card, [data-theme="dark"] .stat, [data-theme="dark"] .scard, [data-theme="dark"] .pcard, [data-theme="dark"] .kcol, [data-theme="dark"] .calwrap, [data-theme="dark"] .note { box-shadow: 0 6px 18px rgba(0,0,0,.18); }
-.nav a { transition: background .2s, transform .2s; } .nav a:not(.on):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateX(-2px); }
+.nav a { transition: background .2s, transform .2s; } .nav a:not(.on):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateX(calc(-2px * var(--dir, 1))); }
 .ai-m.a { background: var(--paper2); }
 .logo { animation: none; }
 
@@ -506,7 +506,7 @@ body.navopen{overflow:hidden}
 .logo::after { content: none; }
 
 /* phase 5: mobile fixes */
-@keyframes sideIn { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes sideIn { from { transform: translateX(calc(100% * var(--dir, 1))); } to { transform: none; } }
 .top .ic, .top .pill, .top .btn { flex: none; }
 .crumb { flex: 1; min-width: 0; margin-inline-end: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-wrap { position: relative; min-width: 0; }
@@ -557,3 +557,11 @@ body.navopen{overflow:hidden}
   .yearcard { margin-top: auto; padding: 14px 16px; border-radius: 14px; }
   .navset { font-size: 1.02rem; min-height: 48px; margin-top: 0; padding: 11px 14px; border-radius: 14px; }
 }
+
+/* phase 7: bidirectional (RTL for ar, LTR for the other languages). --dir flips the few physical translations. */
+:root { --dir: 1; } :root[dir="ltr"] { --dir: -1; }
+:root[dir="ltr"] .nav .ngrp summary::after { content: "›"; }
+:root[dir="ltr"] .nav .ngrp[open] summary::after { transform: rotate(90deg); }
+:root[dir="ltr"] body { letter-spacing: 0; }
+.nav a, .nav .ngrp summary, .btn, .pill, .crumb { overflow-wrap: anywhere; }   /* longer words in de/fr/pt must wrap, not push the layout */
+@media (min-width: 961px) { :root[dir="ltr"] .nav a { font-size: 1rem; } }

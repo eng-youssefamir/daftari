@@ -13,15 +13,15 @@
     if (w.length > 5 && w[0] === 'و') w = w.slice(1);
     return w;
   }
-  function tokens(text) { return (String(text).match(/[\u0600-\u06FFa-zA-Z']+/g) || []).map(norm).filter(function (w) { return w.length > 1; }); }
-  function setOf(list) { var o = {}; list.forEach(function (w) { o[norm(w)] = 1; }); return o; }
-  var STOP = setOf('في من علي الي عن ان او ثم هذا هذه ذلك تلك كان كانت يكون ما لا لم لن قد كل بعض مع بعد قبل هو هي انا نحن انت هم التي الذي ده دي دا ايه عشان لان لكن اي حتي حين عند بين فقط جدا كمان بس يوم اليوم امس غدا شيء شي اني انه انها كنت كنا ليس ليست هناك هنا لقد لدي عندي معي ايضا كذلك اذا اذ بل او the and for with that this was are but not you your have has had from just very then than into'.split(' '));
-  var NEGATORS = setOf(['لا', 'ما', 'لم', 'لن', 'مش', 'بدون', 'غير', 'ليس', 'not', 'no']);
-  var POS = setOf(['انجز', 'انجزت', 'اتممت', 'اكملت', 'خلصت', 'نجح', 'نجحت', 'تقدم', 'تقدمت', 'تحسن', 'تحسنت', 'تعلم', 'تعلمت', 'فهمت', 'استوعبت', 'ركز', 'ركزت', 'التزم', 'التزمت', 'استمر', 'استمررت', 'بدات', 'نشيط', 'نشاط', 'حماس', 'متحمس', 'سعيد', 'سعاده', 'فخور', 'فخر', 'ممتن', 'امتنان', 'شكر', 'مرتاح', 'راحه', 'هادي', 'هدوء', 'واثق', 'ثقه', 'متفائل', 'امل', 'رائع', 'ممتاز', 'جيد', 'افضل', 'مبسوط', 'استمتعت', 'سلام', 'طاقه', 'منتج', 'انتاجيه', 'حققت', 'قوي', 'صبر', 'تنظيم', 'نظمت', 'رتبت']);
-  var NEG = setOf(['تعب', 'تعبان', 'تعبت', 'متعب', 'ارهاق', 'مرهق', 'ارهقت', 'ضغط', 'مضغوط', 'قلق', 'قلقان', 'توتر', 'متوتر', 'كسل', 'كسلان', 'كسول', 'تاجيل', 'اجلت', 'ماطلت', 'تسويف', 'ضيعت', 'ضياع', 'ضايع', 'فشل', 'فشلت', 'محبط', 'احباط', 'حزن', 'حزين', 'زهق', 'زهقان', 'ملل', 'مشتت', 'تشتت', 'نسيت', 'تاخرت', 'متاخر', 'عاجز', 'خايف', 'خوف', 'غضب', 'زعلان', 'سيء', 'اسوا', 'يائس', 'ارق', 'صداع', 'مخنوق', 'ضيق', 'ندم', 'عالق', 'مشلول', 'بطيء', 'مستحيل']);
-  var OVER = setOf(['تعب', 'تعبان', 'تعبت', 'متعب', 'ارهاق', 'مرهق', 'ارهقت', 'ضغط', 'مضغوط', 'توتر', 'متوتر', 'قلق', 'قلقان', 'مخنوق', 'ضيق', 'زهق', 'زهقان', 'ملل', 'مشتت', 'تشتت', 'عالق']);
-  var PROC = setOf(['تاجيل', 'اجلت', 'ماطلت', 'تسويف', 'كسل', 'كسلان', 'كسول', 'نسيت', 'تاخرت', 'ضيعت']);
-  var PROG = setOf(['انجز', 'انجزت', 'اتممت', 'اكملت', 'خلصت', 'تقدم', 'تقدمت', 'تعلمت', 'حققت', 'نجحت', 'تحسنت', 'التزمت', 'بدات']);
+  function tokens(text) { return (String(text).match(/[\p{L}']+/gu) || []).map(norm).filter(function (w) { return w.length > 1; }); }
+  function setOf(list, lk) { var o = {}; if (lk) list = list.concat(_t(lk).split(/\s+/).filter(Boolean)); list.forEach(function (w) { o[norm(w)] = 1; }); return o; }
+  var STOP = setOf('في من علي الي عن ان او ثم هذا هذه ذلك تلك كان كانت يكون ما لا لم لن قد كل بعض مع بعد قبل هو هي انا نحن انت هم التي الذي ده دي دا ايه عشان لان لكن اي حتي حين عند بين فقط جدا كمان بس يوم اليوم امس غدا شيء شي اني انه انها كنت كنا ليس ليست هناك هنا لقد لدي عندي معي ايضا كذلك اذا اذ بل او the and for with that this was are but not you your have has had from just very then than into'.split(' '), 'lex.stop');
+  var NEGATORS = setOf(['لا', 'ما', 'لم', 'لن', 'مش', 'بدون', 'غير', 'ليس', 'not', 'no'], 'lex.negators');
+  var POS = setOf(['انجز', 'انجزت', 'اتممت', 'اكملت', 'خلصت', 'نجح', 'نجحت', 'تقدم', 'تقدمت', 'تحسن', 'تحسنت', 'تعلم', 'تعلمت', 'فهمت', 'استوعبت', 'ركز', 'ركزت', 'التزم', 'التزمت', 'استمر', 'استمررت', 'بدات', 'نشيط', 'نشاط', 'حماس', 'متحمس', 'سعيد', 'سعاده', 'فخور', 'فخر', 'ممتن', 'امتنان', 'شكر', 'مرتاح', 'راحه', 'هادي', 'هدوء', 'واثق', 'ثقه', 'متفائل', 'امل', 'رائع', 'ممتاز', 'جيد', 'افضل', 'مبسوط', 'استمتعت', 'سلام', 'طاقه', 'منتج', 'انتاجيه', 'حققت', 'قوي', 'صبر', 'تنظيم', 'نظمت', 'رتبت'], 'lex.pos');
+  var NEG = setOf(['تعب', 'تعبان', 'تعبت', 'متعب', 'ارهاق', 'مرهق', 'ارهقت', 'ضغط', 'مضغوط', 'قلق', 'قلقان', 'توتر', 'متوتر', 'كسل', 'كسلان', 'كسول', 'تاجيل', 'اجلت', 'ماطلت', 'تسويف', 'ضيعت', 'ضياع', 'ضايع', 'فشل', 'فشلت', 'محبط', 'احباط', 'حزن', 'حزين', 'زهق', 'زهقان', 'ملل', 'مشتت', 'تشتت', 'نسيت', 'تاخرت', 'متاخر', 'عاجز', 'خايف', 'خوف', 'غضب', 'زعلان', 'سيء', 'اسوا', 'يائس', 'ارق', 'صداع', 'مخنوق', 'ضيق', 'ندم', 'عالق', 'مشلول', 'بطيء', 'مستحيل'], 'lex.neg');
+  var OVER = setOf(['تعب', 'تعبان', 'تعبت', 'متعب', 'ارهاق', 'مرهق', 'ارهقت', 'ضغط', 'مضغوط', 'توتر', 'متوتر', 'قلق', 'قلقان', 'مخنوق', 'ضيق', 'زهق', 'زهقان', 'ملل', 'مشتت', 'تشتت', 'عالق'], 'lex.over');
+  var PROC = setOf(['تاجيل', 'اجلت', 'ماطلت', 'تسويف', 'كسل', 'كسلان', 'كسول', 'نسيت', 'تاخرت', 'ضيعت'], 'lex.proc');
+  var PROG = setOf(['انجز', 'انجزت', 'اتممت', 'اكملت', 'خلصت', 'تقدم', 'تقدمت', 'تعلمت', 'حققت', 'نجحت', 'تحسنت', 'التزمت', 'بدات'], 'lex.prog');
   function hit(set, w) { return !!set[w] || (w.length >= 5 && !!set[w.slice(0, -1)]) || (w.length >= 6 && !!set[w.slice(0, -2)]); }
 
   function analyze(texts) {
@@ -57,7 +57,7 @@
 
   /* ---------- scoring ---------- */
   var W0 = { tasks: 25, study: 20, consist: 10, habits: 15, focus: 10, balance: 5, plan: 5, well: 10 };
-  var NAMES = { tasks: 'إنجاز المهام', study: 'وقت التعلّم', consist: 'الانتظام', habits: 'العادات', focus: 'جودة التركيز', balance: 'التوازن بين المجالات', plan: 'دقة التقدير', well: 'الحالة والمزاج' };
+  var NAMES = { tasks: _t('i.0121'), study: _t('i.0122'), consist: _t('i.0123'), habits: _t('i.0124'), focus: _t('i.0125'), balance: _t('i.0126'), plan: _t('i.0127'), well: _t('i.0128') };
   var W = W0;
   /* user-defined measuring rules (Settings -> معايير التقييم); defaults used when unset */
   function cfg() {
@@ -66,7 +66,7 @@
     return { dailyGoal: s.dailyGoal || 120, weeklyGoal: s.weeklyGoal || 600, studyDays: s.studyDays || 5, minSession: s.minSession || 25,
       restDays: Array.isArray(s.restDays) ? s.restDays : [], win: s.wheelDays || 14, weights: w };
   }
-  function grade(s) { return s == null ? '-' : s >= 85 ? 'ممتاز' : s >= 70 ? 'جيد جداً' : s >= 55 ? 'جيد' : s >= 40 ? 'متوسط' : 'يحتاج إعادة ضبط'; }
+  function grade(s) { return s == null ? '-' : s >= 85 ? _t('i.0052') : s >= 70 ? _t('i.0129') : s >= 55 ? _t('i.0053') : s >= 40 ? _t('i.0130') : _t('i.0131'); }
   function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
 
   function evaluate(from, to) {
@@ -76,41 +76,41 @@
     /* tasks due in the period */
     var due = 0, done = 0;
     for (i = 0; i < days; i++) { d = U.addDays(from, i); U.tasksOn(d).forEach(function (t) { due++; if (U.isDone(t, d)) done++; }); }
-    if (due) { c.tasks = done / due * 100; why.tasks = done + ' من ' + due + ' مهمة مجدولة'; }
+    if (due) { c.tasks = done / due * 100; why.tasks = _t('i.0134',{done:done, due:due}); }
     /* study volume + consistency */
     var sess = st.sessions.filter(function (x) { return x.date >= from && x.date <= end; }), mins = sess.reduce(function (n, x) { return n + x.minutes; }, 0), sd = {};
     sess.forEach(function (x) { sd[x.date] = 1; });
     var studyDays = Object.keys(sd).length, goal = K.weeklyGoal * days / 7;
-    if (goal) { c.study = Math.min(100, mins / goal * 100); why.study = U.fmtMin(mins) + ' من هدف ' + U.fmtMin(goal); }
-    if (days >= 3 && (goal || sess.length)) { c.consist = Math.min(100, studyDays / (days * K.studyDays / 7) * 100); why.consist = 'تعلّم في ' + studyDays + ' من ' + days + ' أيام'; }
+    if (goal) { c.study = Math.min(100, mins / goal * 100); why.study = _t('i.0136',{fmtMin:U.fmtMin(mins), fmtMin2:U.fmtMin(goal)}); }
+    if (days >= 3 && (goal || sess.length)) { c.consist = Math.min(100, studyDays / (days * K.studyDays / 7) * 100); why.consist = _t('i.0139',{studyDays:studyDays, days:days}); }
     /* habits against their own weekly target */
     if (st.habits.length) {
       var rs = st.habits.map(function (h) { var n = 0; for (var k = 0; k < days; k++) if (h.log[U.addDays(from, k)]) n++; var need = Math.max(1, (h.target || 7) / 7 * days); return Math.min(1, n / need); });
-      c.habits = avg(rs) * 100; why.habits = 'متوسط التزامك بأهداف عاداتك';
+      c.habits = avg(rs) * 100; why.habits = _t('i.0140');
     }
     /* focus quality: session length and share of deep (25+ min) work */
     if (sess.length) {
       var avgLen = mins / sess.length, deep = sess.filter(function (x) { return x.minutes >= K.minSession; }).reduce(function (n, x) { return n + x.minutes; }, 0);
       c.focus = Math.min(100, avgLen / K.minSession * 100) * 0.5 + (mins ? deep / mins * 100 : 0) * 0.5;
-      why.focus = 'متوسط الجلسة ' + Math.round(avgLen) + ' د، و' + Math.round(mins ? deep / mins * 100 : 0) + '% منها جلسات ' + K.minSession + ' د فأكثر';
+      why.focus = _t('i.0145',{avgLen:Math.round(avgLen), v:Math.round(mins ? deep / mins * 100 : 0), minSession:K.minSession});
     }
     /* balance: how many life areas got real time */
     var touched = {};
     sess.forEach(function (x) { var sk = U.byId(st.skills, x.skillId); if (sk && sk.areaId) touched[sk.areaId] = 1; });
     st.tasks.forEach(function (t) { if (t.areaId) for (var k = 0; k < days; k++) { var dd = U.addDays(from, k); if (U.occurs(t, dd) && U.isDone(t, dd)) { touched[t.areaId] = 1; break; } } });
     var nt = Object.keys(touched).length;
-    if ((due || sess.length) && st.areas.length) { c.balance = Math.min(100, nt / Math.min(4, st.areas.length) * 100); why.balance = nt + ' مجالات نالت وقتاً'; }
+    if ((due || sess.length) && st.areas.length) { c.balance = Math.min(100, nt / Math.min(4, st.areas.length) * 100); why.balance = _t('i.0147',{nt:nt}); }
     /* estimate accuracy */
     var acc = [], ratios = [];
     st.tasks.forEach(function (t) { if (t.est > 0 && t.spent > 0 && t.status === 'done' && t.doneAt && U.ymd(new Date(t.doneAt)) >= from && U.ymd(new Date(t.doneAt)) <= end) { acc.push(1 - Math.min(1, Math.abs(t.spent - t.est) / t.est)); ratios.push(t.spent / t.est); } });
-    if (acc.length >= 2) { c.plan = avg(acc) * 100; why.plan = 'مقارنة تقديرك بالوقت الفعلي في ' + acc.length + ' مهام'; }
+    if (acc.length >= 2) { c.plan = avg(acc) * 100; why.plan = _t('i.0150',{accCount:acc.length}); }
     /* wellbeing: mood + tone of your own writing */
     var moods = [], hoursMood = {};
     for (i = 0; i < days; i++) { var m = st.mood[U.addDays(from, i)]; if (m && m.mood) moods.push(m.mood); }
     var texts = collectTexts(from, end), tx = analyze(texts), parts = [];
     if (moods.length) parts.push((avg(moods) - 1) / 4 * 100);
     if (tx.hits >= 3) parts.push((tx.sentiment + 1) / 2 * 100);
-    if (parts.length) { c.well = avg(parts); why.well = (moods.length ? 'مزاج ' + avg(moods).toFixed(1) + '/5' : '') + (moods.length && tx.hits >= 3 ? ' + ' : '') + (tx.hits >= 3 ? 'نبرة كتابتك' : ''); }
+    if (parts.length) { c.well = avg(parts); why.well = (moods.length ? _t('i.0152',{avg:U.num(avg(moods),1)}) : '') + (moods.length && tx.hits >= 3 ? ' + ' : '') + (tx.hits >= 3 ? _t('i.0153') : ''); }
 
     var sw = 0, sc = 0;
     Object.keys(c).forEach(function (k) { sw += W[k]; sc += W[k] * c[k]; });
@@ -128,56 +128,56 @@
     function add(type, text) { out.push({ type: type, text: text }); }
     if (ev.score != null && prev && prev.score != null) {
       var dd = Math.round(ev.score - prev.score);
-      if (dd >= 8) add('good', 'ارتفع تقييمك ' + dd + ' نقطة عن الفترة السابقة.');
-      else if (dd <= -8) add('warn', 'انخفض تقييمك ' + Math.abs(dd) + ' نقطة عن الفترة السابقة.');
+      if (dd >= 8) add('good', _t('i.0156',{dd:dd}));
+      else if (dd <= -8) add('warn', _t('i.0158',{dd:Math.abs(dd)}));
     }
     if (c.tasks != null && ev.due >= 3) {
-      if (c.tasks < 50) add('warn', 'أنجزتَ ' + ev.done + ' من ' + ev.due + ' مهمة مجدولة. غالباً تجدول أكثر مما يتسع له وقتك، فقلّل مهام اليوم إلى ما يتسع له وقتك فعلاً.');
-      else if (c.tasks >= 85) add('good', 'أنجزتَ ' + ev.done + ' من ' + ev.due + ' مهمة مجدولة، وهذا التزام قوي بخطتك.');
+      if (c.tasks < 50) add('warn', _t('i.0161',{done:ev.done, due:ev.due}));
+      else if (c.tasks >= 85) add('good', _t('i.0163',{done:ev.done, due:ev.due}));
     }
     if (c.study != null) {
-      if (c.study < 50) add('warn', 'تعلّمك ' + U.fmtMin(ev.mins) + ' فقط من هدف ' + U.fmtMin(ev.goal) + '. حدّد وقتاً ثابتاً كل يوم، حتى لو 25 دقيقة.');
-      else if (c.study >= 100) add('good', 'بلغتَ هدف التعلّم (' + U.fmtMin(ev.mins) + ').');
+      if (c.study < 50) add('warn', _t('i.0167',{fmtMin:U.fmtMin(ev.mins), fmtMin2:U.fmtMin(ev.goal)}));
+      else if (c.study >= 100) add('good', _t('i.0169',{fmtMin:U.fmtMin(ev.mins)}));
     }
-    if (c.consist != null && ev.days >= 5 && ev.studyDays <= Math.floor(ev.days / 2)) add('warn', 'تعلّمتَ في ' + ev.studyDays + ' أيام فقط من ' + ev.days + '. التعلّم اليومية القصيرة أثبت من الجلسات الطويلة المتباعدة.');
+    if (c.consist != null && ev.days >= 5 && ev.studyDays <= Math.floor(ev.days / 2)) add('warn', _t('i.0173',{studyDays:ev.studyDays, days:ev.days}));
     if (ev.sessions.length >= 3) {
       var avgLen = ev.mins / ev.sessions.length;
-      if (avgLen < 20) add('tip', 'متوسط جلستك ' + Math.round(avgLen) + ' دقيقة فقط. جرّب جلسات 25 دقيقة مع إغلاق الإشعارات ليتعمّق تركيزك.');
-      else if (c.focus >= 80) add('good', 'تركيزك عميق: متوسط جلستك ' + Math.round(avgLen) + ' دقيقة.');
+      if (avgLen < 20) add('tip', _t('i.0176',{avgLen:Math.round(avgLen)}));
+      else if (c.focus >= 80) add('good', _t('i.0179',{avgLen:Math.round(avgLen)}));
       var hrs = {}; ev.sessions.forEach(function (x) { if (x.at) { var hh = new Date(x.at).getHours(); hrs[hh] = (hrs[hh] || 0) + x.minutes; } });
       var best = Object.keys(hrs).sort(function (a, b) { return hrs[b] - hrs[a]; })[0];
-      if (best != null && ev.sessions.length >= 4 && hrs[best] / ev.mins >= 0.3) add('tip', 'أكثر وقتك إنتاجاً حول الساعة ' + best + ':00 (' + Math.round(hrs[best] / ev.mins * 100) + '% من تعلّمك). ضع فيها أصعب مهامك.');
+      if (best != null && ev.sessions.length >= 4 && hrs[best] / ev.mins >= 0.3) add('tip', _t('i.0182',{best:best, v:Math.round(hrs[best] / ev.mins * 100)}));
     }
     if (ev.ratios.length >= 2) {
       var r = avg(ev.ratios);
-      if (r > 1.3) add('warn', 'تستغرق مهامك في الواقع أطول من تقديرك بنحو ' + Math.round((r - 1) * 100) + '%. ضاعف تقديراتك الجديدة.');
-      else if (r < 0.7) add('tip', 'تقدّر وقت مهامك أكثر مما تحتاج (تنتهي في ' + Math.round(r * 100) + '% من تقديرك). اضغط تقديراتك.');
+      if (r > 1.3) add('warn', _t('i.0185',{r:Math.round((r - 1) * 100)}));
+      else if (r < 0.7) add('tip', _t('i.0188',{r:Math.round(r * 100)}));
     }
     var od = U.overdue().length;
-    if (od >= 5) add('warn', 'لديك ' + od + ' مهمة متأخرة. اجلس عشر دقائق وصفّها: أنجز أو أجّل بتاريخ جديد أو احذف.');
+    if (od >= 5) add('warn', _t('i.0191',{od:od}));
     var as = areaScores(K0().win).filter(function (a) { return a.score != null; }).sort(function (a, b) { return a.score - b.score; })[0];
-    if (as && as.score <= 4) add('tip', 'مجال «' + as.area.name + '» حصل على ' + as.score.toFixed(1) + '/10 تلقائياً (' + as.why + '). ضع له مهمة صغيرة واحدة هذا الأسبوع.');
+    if (as && as.score <= 4) add('tip', _t('i.0196',{name:as.area.name, score:U.num(as.score,1), why:as.why}));
     /* mood vs study */
     var hi = [], lo = [];
     for (var i = 0; i < ev.days; i++) { var d = U.addDays(ev.from, i), m = st.mood[d]; if (m && m.mood) (m.mood >= 4 ? hi : lo).push(ev.sessions.filter(function (x) { return x.date === d; }).reduce(function (n, x) { return n + x.minutes; }, 0)); }
-    if (hi.length >= 2 && lo.length >= 2 && Math.abs(avg(hi) - avg(lo)) >= 30) add('tip', avg(hi) > avg(lo) ? 'تتعلّم في الأيام الجيدة المزاج أكثر بنحو ' + U.fmtMin(avg(hi) - avg(lo)) + ' (ارتباط لا يثبت سبباً). اعتنِ بنومك وراحتك.' : 'اللافت أنك تتعلّم أكثر في الأيام الأقل مزاجاً (بنحو ' + U.fmtMin(avg(lo) - avg(hi)) + '). انتبه ألا تعوّض المزاج بالإرهاق.');
+    if (hi.length >= 2 && lo.length >= 2 && Math.abs(avg(hi) - avg(lo)) >= 30) add('tip', avg(hi) > avg(lo) ? _t('i.0199',{fmtMin:U.fmtMin(avg(hi) - avg(lo))}) : _t('i.0202',{fmtMin:U.fmtMin(avg(lo) - avg(hi))}));
     /* what you wrote */
     var tx = ev.tx;
     if (tx.hits >= 3) {
-      if (tx.sentiment <= -0.2) add('warn', 'نبرة ما كتبتَه تميل للسلبية (' + tx.neg + ' عبارة سلبية مقابل ' + tx.pos + ' إيجابية). راجع ما يستنزفك، وفكّر فيما يمكن حذفه من جدولك.');
-      else if (tx.sentiment >= 0.3) add('good', 'نبرة كتابتك إيجابية (' + tx.pos + ' عبارة إيجابية مقابل ' + tx.neg + ' سلبية).');
+      if (tx.sentiment <= -0.2) add('warn', _t('i.0206',{neg:tx.neg, pos:tx.pos}));
+      else if (tx.sentiment >= 0.3) add('good', _t('i.0210',{pos:tx.pos, neg:tx.neg}));
     }
-    if (tx.over >= 2) add(c.study >= 100 ? 'warn' : 'tip', 'ذكرتَ الإرهاق أو الضغط ' + tx.over + ' مرات' + (c.study >= 100 ? ' وأنت تتجاوز هدفك. أضف يوم راحة حقيقياً.' : '. خفّف الحمل أو اقسم المهام الكبيرة.'));
-    if (tx.proc >= 2) add('tip', 'ظهرت كلمات التأجيل والتسويف ' + tx.proc + ' مرات. ابدأ بأصغر خطوة لمدة دقيقتين، فالبداية هي الصعوبة غالباً.');
-    if (tx.prog >= 3) add('good', 'كتبتَ عن تقدّمك وإنجازك ' + tx.prog + ' مرات. أنت تلاحظ ما تحققه.');
+    if (tx.over >= 2) add(c.study >= 100 ? 'warn' : 'tip', _t('i.0215',{over:tx.over, v:c.study >= 100 ? ' ' + _t('i.0213') : _t('i.0214')}));
+    if (tx.proc >= 2) add('tip', _t('i.0218',{proc:tx.proc}));
+    if (tx.prog >= 3) add('good', _t('i.0221',{prog:tx.prog}));
     if (self && self.rating && ev.score != null && ev.confidence >= 50) {
       var gap = self.rating * 10 - ev.score;
-      if (gap >= 15) add('tip', 'تقييمك لنفسك (' + self.rating + '/10) أعلى من أرقامك بنحو ' + Math.round(gap) + ' نقطة. الأرقام لا ترى جودة عملك، لكن فكّر: هل ما تشعر به يطابق ما تسجّله؟');
-      else if (gap <= -15) add('tip', 'أنت أقسى على نفسك من أرقامك (تقييمك ' + self.rating + '/10). أرقامك أفضل مما تظن.');
+      if (gap >= 15) add('tip', _t('i.0225',{rating:self.rating, gap:Math.round(gap)}));
+      else if (gap <= -15) add('tip', _t('i.0228',{rating:self.rating}));
     }
     if (ev.confidence < 60) {
-      var miss = []; if (c.tasks == null) miss.push('جدولة مهام'); if (c.habits == null) miss.push('عادات'); if (c.well == null) miss.push('تسجيل مزاجك وكتابة ملاحظات'); if (c.study == null) miss.push('ضبط هدف تعلّم أسبوعي');
-      add('tip', 'التقييم أولي (الثقة ' + ev.confidence + '%).' + (miss.length ? ' سجّل: ' + miss.join('، ') + ' ليصير أدق.' : ' سجّل نشاطك أياماً أكثر.'));
+      var miss = []; if (c.tasks == null) miss.push(_t('i.0229')); if (c.habits == null) miss.push(_t('i.0230')); if (c.well == null) miss.push(_t('i.0231')); if (c.study == null) miss.push(_t('i.0232'));
+      add('tip', _t('i.0239',{confidence:ev.confidence, v:miss.length ? ' ' + _t('i.0237',{miss:miss.join(_t('i.0235') + ' ')}) : ' ' + _t('i.0238')}));
     }
     var order = { warn: 0, tip: 1, good: 2 };
     return out.sort(function (a, b) { return order[a.type] - order[b.type]; }).slice(0, 8);
@@ -198,22 +198,22 @@
     if (d > td) return null;
     var c = {}, why = {}, i;
     var ts = U.tasksOn(d), due = ts.length, done = ts.filter(function (t) { return U.isDone(t, d); }).length;
-    if (due) { c.tasks = done / due * 100; why.tasks = 'أنجزت ' + done + ' من ' + due + ' مهام'; }
+    if (due) { c.tasks = done / due * 100; why.tasks = _t('i.0241',{done:done, due:due}); }
     var sess = st.sessions.filter(function (x) { return x.date === d; }), mins = sess.reduce(function (n, x) { return n + x.minutes; }, 0);
     var rest = K.restDays.indexOf(U.parse(d).getDay()) >= 0;
-    if (rest) { if (mins) { c.study = 100; why.study = 'يوم راحة وقد تعلّمت ' + U.fmtMin(mins); } }
-    else { c.study = Math.min(100, mins / K.dailyGoal * 100); why.study = mins ? 'تعلّمت ' + U.fmtMin(mins) + ' من هدف ' + U.fmtMin(K.dailyGoal) : 'لم تسجّل أي تعلّم (الهدف ' + U.fmtMin(K.dailyGoal) + ')'; }
+    if (rest) { if (mins) { c.study = 100; why.study = _t('i.0243',{fmtMin:U.fmtMin(mins)}); } }
+    else { c.study = Math.min(100, mins / K.dailyGoal * 100); why.study = mins ? _t('i.0245',{fmtMin:U.fmtMin(mins), fmtMin2:U.fmtMin(K.dailyGoal)}) : _t('i.0247',{fmtMin:U.fmtMin(K.dailyGoal)}); }
     var need = st.habits.reduce(function (n, h) { return n + (h.target || 7) / 7; }, 0), logged = st.habits.filter(function (h) { return h.log && h.log[d]; }).length;
-    if (need >= 0.5) { c.habits = Math.min(100, logged / Math.max(1, Math.round(need)) * 100); why.habits = 'سجّلت ' + logged + ' من ' + st.habits.length + ' عادات'; }
+    if (need >= 0.5) { c.habits = Math.min(100, logged / Math.max(1, Math.round(need)) * 100); why.habits = _t('i.0249',{logged:logged, count:st.habits.length}); }
     if (sess.length) {
       var avgLen = mins / sess.length, deep = sess.filter(function (x) { return x.minutes >= K.minSession; }).reduce(function (n, x) { return n + x.minutes; }, 0);
       c.focus = Math.min(100, avgLen / K.minSession * 100) * 0.5 + deep / mins * 50;
-      why.focus = 'متوسط جلستك ' + Math.round(avgLen) + ' د (الحد ' + K.minSession + ' د)';
+      why.focus = _t('i.0252',{avgLen:Math.round(avgLen), minSession:K.minSession});
     }
     var m = st.mood[d], parts = [], tx = analyze(collectTexts(d, d));
     if (m && m.mood) parts.push((m.mood - 1) / 4 * 100);
     if (tx.hits >= 2) parts.push((tx.sentiment + 1) / 2 * 100);
-    if (parts.length) { c.well = avg(parts); why.well = (m && m.mood ? 'مزاجك ' + m.mood + '/5' : '') + (tx.hits >= 2 ? (m && m.mood ? ' ونبرة كتابتك ' : 'نبرة كتابتك ') + (tx.sentiment < -0.15 ? 'سلبية' : tx.sentiment > 0.15 ? 'إيجابية' : 'محايدة') : ''); }
+    if (parts.length) { c.well = avg(parts); why.well = (m && m.mood ? _t('i.0254',{mood:m.mood}) : '') + (tx.hits >= 2 ? (m && m.mood ? ' ' + _t('i.0255') + ' ' : _t('i.0153') + ' ') + (tx.sentiment < -0.15 ? _t('i.0256') : tx.sentiment > 0.15 ? _t('i.0257') : _t('i.0258')) : ''); }
     var sw = 0, sc = 0, gaps = [], strong = [];
     DAYCOMP.forEach(function (k) { if (c[k] != null && W[k] > 0) { sw += W[k]; sc += W[k] * c[k]; gaps.push([k, W[k] * (100 - c[k]), c[k]]); } });
     var score = sw ? sc / sw : null;
@@ -221,10 +221,10 @@
     var weak = [], good = [];
     gaps.sort(function (a, b) { return b[1] - a[1]; }).forEach(function (g) { if (g[2] < 60) weak.push(g[0]); else if (g[2] >= 85) good.push(g[0]); });
     var weakText = weak.map(function (k) { return why[k]; }), goodText = good.map(function (k) { return why[k]; });
-    if (due >= 6 && c.tasks < 50) weakText.push('جدولت ' + due + ' مهام في يوم واحد، وهذا أكبر مما يتسع له وقتك');
-    if (m && m.mood && m.mood <= 2 && c.study != null && c.study < 60) weakText.push('مزاجك المنخفض ربما أثّر على تعلّمك');
-    if (!act) { weakText.unshift('لم تسجّل أي نشاط، فلا يمكن للنظام أن يقيس ما حدث'); }
-    var verdict = score == null ? 'لا بيانات' : score >= 75 ? 'يوم قوي' : score >= 55 ? 'يوم جيد' : score >= 35 ? 'يوم ضعيف' : 'يوم متعثر';
+    if (due >= 6 && c.tasks < 50) weakText.push(_t('i.0261',{due:due}));
+    if (m && m.mood && m.mood <= 2 && c.study != null && c.study < 60) weakText.push(_t('i.0262'));
+    if (!act) { weakText.unshift(_t('i.0263')); }
+    var verdict = score == null ? _t('i.0264') : score >= 75 ? _t('i.0265') : score >= 55 ? _t('i.0266') : score >= 35 ? _t('i.0267') : _t('i.0268');
     return { d: d, score: score, comp: c, why: why, weakKeys: weak, goodKeys: good, weak: weakText, good: goodText, cause: weak[0] || null, verdict: verdict, active: act, mins: mins, rest: rest };
   }
 
@@ -259,20 +259,20 @@
       st.sessions.forEach(function (x) { if (x.date >= from && x.date <= td) { var sk = U.byId(st.skills, x.skillId); if (sk && sk.areaId === a.id) mins += x.minutes; } });
       for (var i = 0; i < win; i++) { var d = U.addDays(from, i); U.tasksOn(d).forEach(function (t) { if (t.areaId === a.id) { due++; if (U.isDone(t, d)) done++; } }); }
       st.habits.forEach(function (h) { if (h.areaId === a.id) { hn++; need += Math.max(1, (h.target || 7) / 7 * win); for (var k = 0; k < win; k++) if (h.log && h.log[U.addDays(from, k)]) hits++; } });
-      if (a.goalH > 0) { var tg = a.goalH * 60 * win / 7; parts.push(Math.min(1, mins / tg)); why.push('تعلّم ' + U.fmtMin(mins) + ' من ' + U.fmtMin(Math.round(tg))); }
-      if (a.goalT > 0) { var tt = a.goalT * win / 7; parts.push(Math.min(1, done / tt)); why.push(done + ' مهام من ' + Math.round(tt * 10) / 10); }
-      else if (due >= 1) { parts.push(done / due); why.push(done + ' من ' + due + ' مهام مجدولة'); }
-      if (hn) { parts.push(Math.min(1, hits / need)); why.push('عادات ' + hits + '/' + Math.round(need)); }
-      out.push({ area: a, score: parts.length ? Math.round(avg(parts) * 100) / 10 : null, mins: mins, done: done, due: due, why: why.join(' · ') || 'لا بيانات: حدّد هدفاً أو اربط مهاماً بهذا المجال' });
+      if (a.goalH > 0) { var tg = a.goalH * 60 * win / 7; parts.push(Math.min(1, mins / tg)); why.push(_t('i.0270',{fmtMin:U.fmtMin(mins), fmtMin2:U.fmtMin(Math.round(tg))})); }
+      if (a.goalT > 0) { var tt = a.goalT * win / 7; parts.push(Math.min(1, done / tt)); why.push(_t('i.0272',{done:done, tt:Math.round(tt * 10) / 10})); }
+      else if (due >= 1) { parts.push(done / due); why.push(_t('i.0274',{done:done, due:due})); }
+      if (hn) { parts.push(Math.min(1, hits / need)); why.push(_t('i.0275',{hits:hits, need:Math.round(need)})); }
+      out.push({ area: a, score: parts.length ? Math.round(avg(parts) * 100) / 10 : null, mins: mins, done: done, due: due, why: why.join(' · ') || _t('i.0276') });
     });
     return out;
   }
 
   /* ---------- a skill: progress, level and pace computed from logged hours ---------- */
-  var LEVELS = [[0, 'لم يبدأ'], [1, 'مبتدئ'], [15, 'ناشئ'], [40, 'متوسط'], [70, 'متقدم'], [100, 'متمكّن']];
+  var LEVELS = [[0, _t('i.0277')], [1, _t('i.0278')], [15, _t('i.0279')], [40, _t('i.0130')], [70, _t('i.0280')], [100, _t('i.0281')]];
   function skillInfo(s) {
     var st = S(), td = U.today(), m = U.skillMinutes(s.id), tg = (s.target || 0) * 60, pct = tg ? m / tg * 100 : null;
-    var lvl = LEVELS[0][1]; if (m > 0) LEVELS.forEach(function (l) { if ((pct == null ? 0 : pct) >= l[0] && l[0] > 0) lvl = l[1]; }); if (m > 0 && lvl === 'لم يبدأ') lvl = 'مبتدئ';
+    var lvl = LEVELS[0][1]; if (m > 0) LEVELS.forEach(function (l) { if ((pct == null ? 0 : pct) >= l[0] && l[0] > 0) lvl = l[1]; }); if (m > 0 && lvl === _t('i.0277')) lvl = _t('i.0278');
     var last = ''; st.sessions.forEach(function (x) { if (x.skillId === s.id && x.date > last) last = x.date; });
     var m28 = U.skillMinutes(s.id, U.addDays(td, -27), td), perWeek = m28 / 4, eta = null;
     if (tg && m < tg && perWeek > 0) eta = Math.ceil((tg - m) / perWeek);

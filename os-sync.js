@@ -22,10 +22,10 @@
       return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* not json */ } if (!r.ok) { var e = new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('HTTP ' + r.status)); e.status = r.status; e.code = j && (j.error_code || j.code); throw e; } return j; });
     });
   }
-  var ERR = [[/invalid login/i, 'البريد أو كلمة المرور غير صحيحة.'], [/already registered|already been registered/i, 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'], [/at least \d+ char|weak/i, 'كلمة المرور قصيرة أو ضعيفة. استخدم 8 أحرف فأكثر.'],
-    [/not confirmed/i, 'لم تؤكّد بريدك بعد. افتح الرسالة التي أرسلناها واضغط الرابط.'], [/rate limit|too many|over_email/i, 'محاولات كثيرة. انتظر دقائق ثم حاول مجدداً.'], [/valid email|email address.*invalid|unable to validate email/i, 'اكتب بريداً إلكترونياً صحيحاً.'],
-    [/failed to fetch|networkerror|load failed/i, 'لا يوجد اتصال بالإنترنت.'], [/signups? not allowed|signup.*disabled/i, 'التسجيل مغلق حالياً.'], [/same password|different from the old/i, 'اختر كلمة مرور مختلفة عن القديمة.']];
-  function say(e) { var m = (e && e.message) || String(e); for (var i = 0; i < ERR.length; i++) if (ERR[i][0].test(m)) return ERR[i][1]; return 'تعذّر تنفيذ الطلب: ' + m; }
+  var ERR = [[/invalid login/i, _t('s.0001')], [/already registered|already been registered/i, _t('s.0002')], [/at least \d+ char|weak/i, _t('s.0003')],
+    [/not confirmed/i, _t('s.0004')], [/rate limit|too many|over_email/i, _t('s.0005')], [/valid email|email address.*invalid|unable to validate email/i, _t('s.0006')],
+    [/failed to fetch|networkerror|load failed/i, _t('s.0007')], [/signups? not allowed|signup.*disabled/i, _t('s.0008')], [/same password|different from the old/i, _t('s.0009')]];
+  function say(e) { var m = (e && e.message) || String(e); for (var i = 0; i < ERR.length; i++) if (ERR[i][0].test(m)) return ERR[i][1]; return _t('s.0011',{m:m}); }
 
   function setSession(r) {
     if (!r || !r.access_token) return false;
@@ -36,7 +36,7 @@
     if (!sess) return Promise.reject(new Error('no session'));
     if (sess.expires_at - 60 > Date.now() / 1000) return Promise.resolve(sess.access_token);
     return api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: sess.refresh_token } }).then(function (r) { setSession(r); return sess.access_token; }).catch(function (e) {
-      if (e.status === 400 || e.status === 401) { drop(); U.toast('انتهت جلستك. سجّل الدخول من جديد.'); showAuth(); }
+      if (e.status === 400 || e.status === 401) { drop(); U.toast(_t('s.0012')); showAuth(); }
       throw e;
     });
   }
@@ -46,7 +46,7 @@
   function hasData() { var s = S(); return !!(s.tasks.length || s.sessions.length || s.notes.length || s.habits.length || s.goals.length || s.projects.length || s.events.length || s.lists.length || Object.keys(s.mood).length || Object.keys(s.reviews).length); }
   function paint() {
     if (!chip) return;
-    var map = { guest: ['محلي', 'البيانات في هذا المتصفح فقط. اضغط لإنشاء حساب ومزامنتها'], idle: ['☁', 'متصل بحسابك'], ok: ['☁ محفوظ', 'بياناتك محفوظة في حسابك'], sync: ['⟳ يحفظ', 'جارٍ الحفظ في حسابك'], off: ['⚠ غير متصل', 'لم تُحفظ آخر التعديلات سحابياً. سنعيد المحاولة'], wait: ['⏸ بانتظارك', 'اختر أي بيانات تعتمد'] };
+    var map = { guest: [_t('s.0013'), _t('s.0014')], idle: ['☁', _t('s.0015')], ok: [_t('s.0016'), _t('s.0017')], sync: [_t('s.0018'), _t('s.0019')], off: [_t('s.0020'), _t('s.0021')], wait: [_t('s.0022'), _t('s.0023')] };
     var m = map[state] || map.idle; chip.textContent = m[0]; chip.title = m[1]; chip.className = 'pill sync s-' + state;
   }
   function setState(s) { state = s; paint(); OS.emit('syncstate'); }
@@ -129,7 +129,7 @@
   function adopt(row) {
     try { localStorage.setItem('ya-os-prerestore', JSON.stringify(S())); } catch (e) { /* ignore */ }
     return getAvatar(row).then(function (av) {
-      var d = U.migrate(row.data); if (!d) { U.toast('بيانات الحساب غير صالحة، فلم أستبدل شيئاً هنا.'); return false; }
+      var d = U.migrate(row.data); if (!d) { U.toast(_t('s.0024')); return false; }
       d.profile = d.profile || {}; d.profile.avatar = av || ''; d.pomo = S().pomo; U.reset(d); markSynced(row); refresh(); return true;
     });
   }
@@ -150,20 +150,20 @@
   function conflictBox(row) {
     paused = true; setState('wait');
     var remote = row.data || {}, s = S();
-    var box = h('div', null, h('p', { text: 'هذا الجهاز وحسابك كلاهما فيه تعديلات. كيف نتعامل معها؟' }),
-      h('p', { class: 'muted', text: 'الدمج يجمع الاثنين ولا يحذف شيئاً. وفي كل الحالات نحفظ نسخة من بيانات الجهاز في «نسخ الأمان».' }));
-    U.modal('اختر بياناتك', box, [
-      { label: 'ادمج الاثنين (' + (remote.tasks ? remote.tasks.length : 0) + ' مهمة في الحساب)', cls: 'primary', fn: function () {
+    var box = h('div', null, h('p', { text: _t('s.0025') }),
+      h('p', { class: 'muted', text: _t('s.0026') }));
+    U.modal(_t('s.0027'), box, [
+      { label: _t('s.0030',{v:remote.tasks ? remote.tasks.length : 0}), cls: 'primary', fn: function () {
         getAvatar(row).then(function (av) {
           try { localStorage.setItem('ya-os-prerestore', JSON.stringify(s)); } catch (e) { /* ignore */ }
           var inc = U.migrate(remote) || remote, m = U.mergeData(s, inc), d = m.data; d.pomo = s.pomo;
           d.profile = d.profile || {}; if (!d.profile.avatar) d.profile.avatar = av || '';
           U.reset(d); lsSet(META, legacy ? { uid: sess.user.id, pushed: 0 } : { uid: sess.user.id, rev: row.rev, upd: 0, ah: row.avatar_h || '', ph: '' });
-          paused = false; refresh(); U.toast('دُمجت البيانات.'); push();
+          paused = false; refresh(); U.toast(_t('s.0031')); push();
         });
       } },
-      { label: 'بيانات حسابي', fn: function () { paused = false; adopt(row).then(function () { setState('ok'); }); } },
-      { label: 'بيانات هذا الجهاز (تستبدل الحساب)', fn: function () { s.updated = Date.now(); lsSet(META, legacy ? { uid: sess.user.id, pushed: 0 } : { uid: sess.user.id, rev: row.rev, upd: 0, ah: row.avatar_h || '', ph: '' }); paused = false; push(); } }]);
+      { label: _t('s.0032'), fn: function () { paused = false; adopt(row).then(function () { setState('ok'); }); } },
+      { label: _t('s.0033'), fn: function () { s.updated = Date.now(); lsSet(META, legacy ? { uid: sess.user.id, pushed: 0 } : { uid: sess.user.id, rev: row.rev, upd: 0, ah: row.avatar_h || '', ph: '' }); paused = false; push(); } }]);
   }
   function reconcile() {
     if (!sess) return Promise.resolve();
@@ -183,33 +183,33 @@
   function hideAuth() { if (wrap) { wrap.remove(); wrap = null; } document.body.classList.remove('authing'); }
   function showAuth(mode, notice) {
     hideAuth(); mode = mode || 'in'; document.body.classList.add('authing');
-    var email = h('input', { type: 'email', autocomplete: 'email', dir: 'ltr', required: true, placeholder: 'البريد الإلكتروني', 'aria-label': 'البريد الإلكتروني' });
-    var pass = h('input', { type: 'password', autocomplete: mode === 'up' ? 'new-password' : 'current-password', dir: 'ltr', required: true, minlength: 8, placeholder: 'كلمة المرور (8 أحرف فأكثر)', 'aria-label': 'كلمة المرور' });
+    var email = h('input', { type: 'email', autocomplete: 'email', dir: 'ltr', required: true, placeholder: _t('s.0034'), 'aria-label': _t('s.0034') });
+    var pass = h('input', { type: 'password', autocomplete: mode === 'up' ? 'new-password' : 'current-password', dir: 'ltr', required: true, minlength: 8, placeholder: _t('s.0035'), 'aria-label': _t('s.0036') });
     var msg = h('p', { class: 'amsg', role: 'status', text: notice || '' });
-    var nameIn = mode === 'up' ? h('input', { type: 'text', autocomplete: 'given-name', dir: 'auto', maxlength: 30, placeholder: 'اسمك (يظهر في التحية)', 'aria-label': 'اسمك' }) : null;
-    var go = h('button', { class: 'btn primary', type: 'submit', text: mode === 'up' ? 'إنشاء الحساب' : 'تسجيل الدخول' });
+    var nameIn = mode === 'up' ? h('input', { type: 'text', autocomplete: 'given-name', dir: 'auto', maxlength: 30, placeholder: _t('s.0037'), 'aria-label': _t('s.0038') }) : null;
+    var go = h('button', { class: 'btn primary', type: 'submit', text: mode === 'up' ? _t('s.0039') : _t('s.0040') });
     var form = h('form', { class: 'aform', novalidate: true }, nameIn, email, pass, go);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); msg.className = 'amsg'; msg.textContent = '';
-      if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.className = 'amsg bad'; msg.textContent = 'اكتب بريداً إلكترونياً صحيحاً.'; return; }
-      if (pass.value.length < 8) { msg.className = 'amsg bad'; msg.textContent = 'كلمة المرور 8 أحرف على الأقل.'; return; }
-      go.disabled = true; go.textContent = 'لحظة…';
+      if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.className = 'amsg bad'; msg.textContent = _t('s.0006'); return; }
+      if (pass.value.length < 8) { msg.className = 'amsg bad'; msg.textContent = _t('s.0041'); return; }
+      go.disabled = true; go.textContent = _t('s.0042');
       var body = { email: email.value.trim(), password: pass.value }, redir = '?redirect_to=' + encodeURIComponent(location.origin + location.pathname);
       var req = mode === 'up' ? api('/auth/v1/signup' + redir, { method: 'POST', body: body }) : api('/auth/v1/token?grant_type=password', { method: 'POST', body: body });
       req.then(function (r) {
-        if (r && r.access_token) { pendingName = nameIn ? nameIn.value.trim().slice(0, 30) : ''; setSession(r); try { localStorage.removeItem(GUEST); } catch (e) { /* ignore */ } hideAuth(); U.toast('أهلاً بك'); return reconcile().then(function () { if (pendingName && S().profile && !S().profile.name) { S().profile.name = pendingName; OS.save(); OS.render(); } pendingName = ''; }); }
-        msg.className = 'amsg ok'; msg.textContent = 'أرسلنا رسالة تأكيد إلى بريدك. اضغط الرابط فيها ثم عُد وسجّل الدخول.';
-      }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = say(e); }).then(function () { go.disabled = false; go.textContent = mode === 'up' ? 'إنشاء الحساب' : 'تسجيل الدخول'; });
+        if (r && r.access_token) { pendingName = nameIn ? nameIn.value.trim().slice(0, 30) : ''; setSession(r); try { localStorage.removeItem(GUEST); } catch (e) { /* ignore */ } hideAuth(); U.toast(_t('s.0043')); return reconcile().then(function () { if (pendingName && S().profile && !S().profile.name) { S().profile.name = pendingName; OS.save(); OS.render(); } pendingName = ''; }); }
+        msg.className = 'amsg ok'; msg.textContent = _t('s.0044');
+      }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = say(e); }).then(function () { go.disabled = false; go.textContent = mode === 'up' ? _t('s.0039') : _t('s.0040'); });
     });
-    var swap = h('button', { class: 'linkbtn', type: 'button', text: mode === 'up' ? 'لدي حساب: تسجيل الدخول' : 'ليس لدي حساب: إنشاء حساب', onclick: function () { showAuth(mode === 'up' ? 'in' : 'up'); } });
-    var forgot = mode === 'in' ? h('button', { class: 'linkbtn', type: 'button', text: 'نسيت كلمة المرور', onclick: function () {
-      if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.className = 'amsg bad'; msg.textContent = 'اكتب بريدك أولاً ثم اضغط «نسيت كلمة المرور».'; return; }
-      api('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: { email: email.value.trim() } }).then(function () { msg.className = 'amsg ok'; msg.textContent = 'إن كان البريد مسجّلاً فقد أرسلنا إليه رابط إعادة التعيين.'; }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = say(e); });
+    var swap = h('button', { class: 'linkbtn', type: 'button', text: mode === 'up' ? _t('s.0045') : _t('s.0046'), onclick: function () { showAuth(mode === 'up' ? 'in' : 'up'); } });
+    var forgot = mode === 'in' ? h('button', { class: 'linkbtn', type: 'button', text: _t('s.0047'), onclick: function () {
+      if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.className = 'amsg bad'; msg.textContent = _t('s.0048'); return; }
+      api('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: { email: email.value.trim() } }).then(function () { msg.className = 'amsg ok'; msg.textContent = _t('s.0049'); }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = say(e); });
     } }) : null;
-    var guest = h('button', { class: 'btn', type: 'button', text: 'تجربة بدون حساب', onclick: function () { lsSet(GUEST, 1); hideAuth(); } });
-    wrap = h('div', { class: 'authwrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'الدخول' },
-      h('div', { class: 'authbox' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), h('h1', { text: OS.u.appName ? OS.u.appName() : 'دفتري' }), h('p', { class: 'muted', text: mode === 'up' ? 'أنشئ حساباً لتحفظ بياناتك وتفتحها من أي جهاز.' : 'سجّل الدخول لتجد بياناتك على أي جهاز.' }), form, msg, h('div', { class: 'arow3' }, swap, forgot), h('div', { class: 'adiv', text: 'أو' }), guest,
-        h('p', { class: 'muted fine', text: 'بدون حساب تبقى بياناتك في هذا المتصفح فقط، وتضيع إن مسحته. كل مستخدم يرى بياناته وحده.' })));
+    var guest = h('button', { class: 'btn', type: 'button', text: _t('s.0050'), onclick: function () { lsSet(GUEST, 1); hideAuth(); } });
+    wrap = h('div', { class: 'authwrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('s.0051') },
+      h('div', { class: 'authbox' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), h('h1', { text: OS.u.appName ? OS.u.appName() : _t('s.0052') }), h('p', { class: 'muted', text: mode === 'up' ? _t('s.0053') : _t('s.0054') }), form, msg, h('div', { class: 'arow3' }, swap, forgot), h('div', { class: 'adiv', text: _t('s.0055') }), guest,
+        h('p', { class: 'muted fine', text: _t('s.0056') })));
     document.body.append(wrap); email.focus();
   }
 
@@ -227,48 +227,48 @@
     }).catch(function () { return false; });
   }
   function newPassword() {
-    var pass = h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr', minlength: 8, placeholder: 'كلمة المرور الجديدة (8 أحرف فأكثر)', 'aria-label': 'كلمة المرور الجديدة' });
-    var box = h('div', null, h('p', { text: 'اختر كلمة مرور جديدة لحسابك.' }), pass);
-    U.modal('كلمة مرور جديدة', box, [{ label: 'حفظ', cls: 'primary', fn: function () {
-      if (pass.value.length < 8) { U.toast('كلمة المرور 8 أحرف على الأقل.'); return false; }
-      token().then(function (t) { return api('/auth/v1/user', { method: 'PUT', token: t, body: { password: pass.value } }); }).then(function () { U.toast('تم تغيير كلمة المرور.'); }).catch(function (e) { U.toast(say(e)); });
+    var pass = h('input', { type: 'password', autocomplete: 'new-password', dir: 'ltr', minlength: 8, placeholder: _t('s.0057'), 'aria-label': _t('s.0058') });
+    var box = h('div', null, h('p', { text: _t('s.0059') }), pass);
+    U.modal(_t('s.0060'), box, [{ label: _t('s.0061'), cls: 'primary', fn: function () {
+      if (pass.value.length < 8) { U.toast(_t('s.0041')); return false; }
+      token().then(function (t) { return api('/auth/v1/user', { method: 'PUT', token: t, body: { password: pass.value } }); }).then(function () { U.toast(_t('s.0062')); }).catch(function (e) { U.toast(say(e)); });
     } }]);
   }
 
   /* ---------- account card for the settings page ---------- */
   function card() {
-    var c = h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: 'الحساب والمزامنة' })));
+    var c = h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: _t('s.0063') })));
     if (!sess) {
-      c.append(h('p', { class: 'muted', text: 'أنت تستخدم المنظومة بدون حساب، وبياناتك في هذا المتصفح فقط. أنشئ حساباً لتحفظها سحابياً وتفتحها من أي جهاز.' }),
-        h('div', { class: 'vact' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { showAuth('up'); } }, 'إنشاء حساب'), h('button', { class: 'btn', type: 'button', onclick: function () { showAuth('in'); } }, 'تسجيل الدخول')));
+      c.append(h('p', { class: 'muted', text: _t('s.0064') }),
+        h('div', { class: 'vact' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { showAuth('up'); } }, _t('s.0065')), h('button', { class: 'btn', type: 'button', onclick: function () { showAuth('in'); } }, _t('s.0040'))));
       return c;
     }
-    var st = { idle: 'متصل', ok: 'محفوظ في حسابك', sync: 'جارٍ الحفظ…', off: 'غير متصل' + (pending() ? ': تعديلاتك محفوظة في هذا الجهاز وسنرفعها تلقائياً عند عودة الاتصال' : ': ' + (lastErr || 'سنعيد المحاولة')), wait: 'بانتظار اختيارك للبيانات', guest: '' }[state] || '';
+    var st = { idle: _t('s.0066'), ok: _t('s.0067'), sync: _t('s.0068'), off: _t('s.0072',{v:pending() ? _t('s.0070') : ': ' + (lastErr || _t('s.0071'))}), wait: _t('s.0073'), guest: '' }[state] || '';
     c.append(h('p', null, h('b', { text: sess.user.email, dir: 'ltr' }), h('span', { class: 'muted', text: ' · ' + st })),
-      h('p', { class: 'muted fine', text: 'تُحفظ بياناتك في حسابك تلقائياً بعد كل تعديل، ولا يراها أحد غيرك. تبقى نسخة محلية في هذا الجهاز فتعمل بدون إنترنت.' }),
+      h('p', { class: 'muted fine', text: _t('s.0074') }),
       h('div', { class: 'vact' },
-        h('button', { class: 'btn', type: 'button', onclick: function () { paused = false; push().then(function () { U.toast(state === 'ok' ? 'تمت المزامنة.' : 'تعذّرت المزامنة.'); OS.render(); }); } }, 'زامن الآن'),
-        h('button', { class: 'btn', type: 'button', onclick: function () { newPassword(); } }, 'تغيير كلمة المرور'),
-        h('button', { class: 'btn', type: 'button', onclick: signOut }, 'تسجيل الخروج'),
-        h('button', { class: 'btn danger', type: 'button', onclick: delAccount }, 'حذف حسابي')));
-    if (legacy) c.append(h('p', { class: 'muted fine', text: 'المزامنة تعمل بالطريقة القديمة (مقارنة التوقيت). لتفعيل ترقيم الخادم شغّل ملف supabase-phase2.sql مرة واحدة في Supabase.' }));
+        h('button', { class: 'btn', type: 'button', onclick: function () { paused = false; push().then(function () { U.toast(state === 'ok' ? _t('s.0075') : _t('s.0076')); OS.render(); }); } }, _t('s.0077')),
+        h('button', { class: 'btn', type: 'button', onclick: function () { newPassword(); } }, _t('s.0078')),
+        h('button', { class: 'btn', type: 'button', onclick: signOut }, _t('s.0079')),
+        h('button', { class: 'btn danger', type: 'button', onclick: delAccount }, _t('s.0080'))));
+    if (legacy) c.append(h('p', { class: 'muted fine', text: _t('s.0081') }));
     return c;
   }
   function signOut() {
-    U.confirmBox('تسجيل الخروج؟ تأكد أن آخر تعديلاتك حُفظت.', function () {
+    U.confirmBox(_t('s.0082'), function () {
       var go = function () { var t = sess && sess.access_token; if (t) api('/auth/v1/logout', { method: 'POST', token: t }).catch(function () { /* ignore */ }); drop();
-        U.confirmBox('هل تمسح بيانات هذا الجهاز أيضاً؟ اختر «نعم» إن كان الجهاز مشتركاً: يُمسح كل ما يخص التطبيق هنا (البيانات واللقطات اليومية ونسخ الأمان ومفتاح الذكاء الاصطناعي). بياناتك باقية في حسابك.', function () { U.reset(U.seed()); U.wipeLocal(); OS.render(); showAuth(); }); setTimeout(function () { if (!wrap && !document.querySelector('dialog[open]')) { OS.render(); } }, 400); };
-      var unsynced = false, go2 = function () { if (unsynced) { var t = sess && sess.access_token; if (t) api('/auth/v1/logout', { method: 'POST', token: t }).catch(function () { /* ignore */ }); drop(); U.toast('خرجتَ من الحساب. بقيت بياناتك في هذا الجهاز ولم تُمسح لأن بعض التعديلات لم تُرفع بعد.'); OS.render(); showAuth(); } else go(); };
+        U.confirmBox(_t('s.0083'), function () { U.reset(U.seed()); U.wipeLocal(); OS.render(); showAuth(); }); setTimeout(function () { if (!wrap && !document.querySelector('dialog[open]')) { OS.render(); } }, 400); };
+      var unsynced = false, go2 = function () { if (unsynced) { var t = sess && sess.access_token; if (t) api('/auth/v1/logout', { method: 'POST', token: t }).catch(function () { /* ignore */ }); drop(); U.toast(_t('s.0084')); OS.render(); showAuth(); } else go(); };
       if (!pending()) { go(); return; }
       push().then(function () {
         if (!pending()) { go(); return; }
-        U.confirmBox('لا يوجد اتصال، وبعض تعديلاتك لم تُرفع إلى حسابك بعد. إن خرجتَ الآن فستبقى في هذا الجهاز ولن تُمسح، لكنها لن تصل إلى حسابك إلا بعد أن تسجّل الدخول مرة أخرى وتتصل. تخرج الآن؟', function () { unsynced = true; go2(); });
+        U.confirmBox(_t('s.0085'), function () { unsynced = true; go2(); });
       });
     });
   }
   function delAccount() {
-    U.confirmBox('حذف حسابك وكل بياناتك المحفوظة سحابياً نهائياً؟ لا يمكن التراجع.', function () {
-      token().then(function (t) { return api('/rest/v1/rpc/delete_my_account', { method: 'POST', token: t, body: {} }); }).then(function () { drop(); U.toast('حُذف حسابك. بقيت نسخة في هذا الجهاز فقط.'); OS.render(); showAuth(); }).catch(function (e) { U.toast(say(e)); });
+    U.confirmBox(_t('s.0086'), function () {
+      token().then(function (t) { return api('/rest/v1/rpc/delete_my_account', { method: 'POST', token: t, body: {} }); }).then(function () { drop(); U.toast(_t('s.0087')); OS.render(); showAuth(); }).catch(function (e) { U.toast(say(e)); });
     });
   }
 

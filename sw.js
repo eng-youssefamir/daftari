@@ -1,10 +1,12 @@
-/* sw.js — Service Worker for دفتري (os.html) only.
+/* sw.js — Service Worker for Daftari (os.html) only.
    Lives in its own repository and is registered with scope /daftari/os.html, so it never controls the public site's pages at all.
    It handles ONLY these files of this site: os.html, os.css, os-*.js, manifest.json, the app icons (icon-*.png, maskable-*.png, apple-touch-icon.png).
    Everything else (data.js, posts/*, admin.html, the public pages, Supabase, AI providers, fonts) is never touched:
    the worker does not call respondWith for it, so the browser fetches it normally and you always see your latest live edits.
    To force every device to update: change CACHE_NAME below (and redeploy). */
-const CACHE_NAME = 'daftari-v3';
+const CACHE_NAME = 'daftari-v4';
+/* dictionaries are loaded by os-i18n.js with document.write, so they are not visible in os.html: list them here (add a code when you add os-lang-xx.js) */
+const LANGS = ['ar', 'en', 'es', 'fr', 'de', 'pt'];
 /* works from any folder (a project site such as /daftari/ or the domain root): every path is relative to where sw.js lives */
 const BASE = new URL('./', self.location).pathname;
 const OWN = /^(os\.html|os\.css|os-[a-z0-9-]+\.js|manifest\.json|(?:icon|maskable)-\d+\.png|apple-touch-icon\.png)$/;
@@ -20,6 +22,8 @@ self.addEventListener('install', e => {
     (html.match(/(?:src|href)="([^"]+)"/g) || []).forEach(m => {
       const v = m.replace(/^(?:src|href)="/, '').replace(/"$/, '');
       if (/^(os\.css|os-[a-z0-9-]+\.js)(\?|$)/.test(v)) urls.add(BASE + v);
+      const q = /^os-i18n\.js(\?.*)$/.exec(v);
+      if (q) LANGS.forEach(l => urls.add(BASE + 'os-lang-' + l + '.js' + q[1]));   /* same ?v= as the engine, which appends it to every dictionary */
     });
     await c.put(PAGE, res);
     await Promise.all([...urls].map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })));
@@ -38,8 +42,8 @@ self.addEventListener('message', e => {
   const d = e.data || {};
   if (d.type === 'SKIP_WAITING') self.skipWaiting();
   else if (d.type === 'notify') {
-    e.waitUntil(self.registration.showNotification(d.title || 'دفتري', {
-      body: d.body || '', tag: d.tag || 'daftari-pomo', renotify: true, lang: 'ar', dir: 'rtl',
+    e.waitUntil(self.registration.showNotification(d.title || 'Daftari', {
+      body: d.body || '', tag: d.tag || 'daftari-pomo', renotify: true, lang: d.lang || 'en', dir: d.dir || 'auto',
       icon: BASE + 'icon-192.png', badge: BASE + 'icon-192.png', data: { url: d.url || PAGE + '#pomodoro' }
     }));
   }
@@ -71,7 +75,7 @@ self.addEventListener('fetch', e => {
         if (res && res.ok) c.put(PAGE, res.clone());
         return res;
       } catch (err) {
-        return (await c.match(PAGE)) || new Response('<meta charset="utf-8"><body dir="rtl" style="font-family:sans-serif;padding:2rem">لا اتصال، ولم تُحفظ نسخة بعد. افتح دفتري مرة واحدة وأنت متصل.</body>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        return (await c.match(PAGE)) || new Response('<meta charset="utf-8"><body dir="auto" style="font-family:sans-serif;padding:2rem">Daftari is offline and this page is not saved on this device yet. Connect once and reload.</body>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
     })());
     return;
