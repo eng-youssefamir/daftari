@@ -203,7 +203,6 @@
     var body = h('div', { class: 'focus-top' });
     if (!top.length) {
       body.append(h('p', { class: 'muted', text: total ? _t('foc.allDone') : _t('foc.empty') }));
-      if (!total) body.append(btn(_t('foc.capture'), function () { U.capture(); }, 'primary'));
     } else {
       var list = h('div', { class: 'tlist' }); top.forEach(function (t) { list.append(taskRow(t, t.date && t.date < td ? t.date : td)); }); body.append(list);
     }
@@ -221,6 +220,13 @@
   function scratchCard(td) {
     var sc = S().scratch, ta = h('textarea', { class: 'scratch', rows: 5, dir: 'auto', maxlength: 20000, placeholder: _t('sc.ph'), 'aria-label': _t('sc.title') });
     ta.value = sc[td] || '';
+    var tpls = h('div', { class: 'tpls' });
+    [['meeting', _t('sc.tMeeting'), _t('sc.bMeeting')], ['review', _t('sc.tReview'), _t('sc.bReview')], ['idea', _t('sc.tIdea'), _t('sc.bIdea')]].forEach(function (x) {
+      tpls.append(h('button', { class: 'mini', type: 'button', onclick: function () {
+        var v = ta.value, add = x[2]; ta.value = v && !/\n$/.test(v) ? v + '\n' + add : v + add;
+        ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input'));
+      } }, '+ ' + x[1]));
+    });
     var lines = h('div', { class: 'nlines' });
     function paintLines() {
       lines.textContent = '';
@@ -236,7 +242,7 @@
     ta.addEventListener('blur', function () { commit(); paintLines(); });
     ta.addEventListener('focus', function () { lines.textContent = ''; });
     paintLines();
-    return card(_t('sc.title'), h('div', null, ta, lines), h('small', { class: 'muted', text: _t('sc.sub') }));
+    return card(_t('sc.title'), h('div', null, ta, tpls, lines), h('small', { class: 'muted', text: _t('sc.sub') }));
   }
   /* ---- overdue tasks: one tap moves each to today or next week ---- */
   function triageCard(td, od) {
@@ -249,6 +255,46 @@
     });
     if (!list.children.length) return h('span');
     return card(_t('tg.title', { n: od.length }), list, h('small', { class: 'muted', text: _t('tg.sub') }));
+  }
+  /* ---- Recall queue: a calm look at older notes that were not opened lately ---- */
+  var RECALL_DAYS = 14;
+  function recallCard() {
+    var now = Date.now(), old = S().notes.filter(function (n) { return n.kind === 'note' && now - (n.seen || n.at || 0) > RECALL_DAYS * 864e5; })
+      .sort(function (a, b) { return (a.seen || a.at) - (b.seen || b.at); }).slice(0, 2);
+    if (!old.length) return null;
+    var box = h('div', { class: 'recall' });
+    old.forEach(function (n) {
+      var text = String(n.text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      box.append(h('div', { class: 'rc-row' },
+        h('div', { class: 'rc-t' }, n.title ? h('b', { text: n.title, dir: 'auto' }) : null, h('p', { text: text, dir: 'auto' })),
+        h('span', { class: 'rc-b' },
+          h('button', { class: 'mini', type: 'button', onclick: function () { readNote(n); } }, _t('rc.read')),
+          h('button', { class: 'mini', type: 'button', onclick: function () { n.seen = Date.now(); save(); rerender(); } }, _t('rc.done')))));
+    });
+    return card(_t('rc.title'), box, h('small', { class: 'muted', text: _t('rc.sub') }));
+  }
+  /* ---- Focus reader: one note, large and quiet ---- */
+  function readNote(n) {
+    if (document.querySelector('.reader')) return;
+    n.seen = Date.now(); save();
+    var prev = document.activeElement;
+    var close = h('button', { class: 'btn', type: 'button', 'aria-label': _t('rd.close') }, _t('rd.close'));
+    var el = h('div', { class: 'reader', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('rd.title') },
+      h('div', { class: 'rd-box' }, h('div', { class: 'rd-bar' }, h('small', { class: 'muted', text: OS.i18n.date(n.at) }), close),
+        n.title ? h('h1', { text: n.title, dir: 'auto' }) : null, h('div', { class: 'rd-body', dir: 'auto', text: n.text })));
+    function end() { el.remove(); document.removeEventListener('keydown', onKey, true); if (prev && prev.focus) { try { prev.focus(); } catch (e) { /* ignore */ } } }
+    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } }
+    close.addEventListener('click', end); el.addEventListener('mousedown', function (e) { if (e.target === el) end(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(el); close.focus();
+  }
+  OS.readNote = readNote;
+  var TAG_RE = /(^|[\s(])#([\p{L}\p{N}_-]{2,30})/gu;
+  function tagsOf(n) {
+    var out = [], seen = {}, m; TAG_RE.lastIndex = 0;
+    var txt = (n.title || '') + ' ' + (n.text || '');
+    while ((m = TAG_RE.exec(txt))) { var k = m[2].toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(k); } }
+    return out;
   }
   /* ---- a note line becomes a task (choose date and area) ---- */
   function lineToTask(line) {
@@ -320,6 +366,7 @@
     right.append(card(_t('v.0086'), pc));
 
     right.append(scratchCard(td));
+    var rq = recallCard(); if (rq) right.append(rq);
     var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: _t('v.0089',{v:TOUCH ? '' : ' ' + _t('v.0088')}) });
     function dump() { var v = ta.value.trim(); if (!v) return; S().notes.unshift({ id: U.uid(), kind: 'dump', text: v, at: Date.now() }); save(); ta.value = ''; U.toast(_t('v.0090')); }
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dump(); } });
@@ -697,7 +744,7 @@
   }
 
   /* ================= NOTES / BRAIN DUMP ================= */
-  var nf = 'all';
+  var nf = 'all', nq = '', ntag = '';
   V.notes = function (root) {
     root.append(head(_t('v.0264'), _t('v.0265'), [btn(_t('v.0266'), function () { editNote(); }, 'primary')]));
     var ta = h('textarea', { rows: 3, dir: 'auto', placeholder: _t('v.0268',{v:TOUCH ? '' : ' ' + _t('v.0088')}) });
@@ -720,8 +767,18 @@
       btn(_t('v.0274'), organizeAI), btn(_t('v.0275'), dump, 'primary')))));
     var seg = h('div', { class: 'seg' });
     [['all', _t('v.0112')], ['dump', _t('v.0276')], ['note', _t('v.0277')]].forEach(function (f) { seg.append(btn(f[1], function () { nf = f[0]; rerender(); }, nf === f[0] ? 'on' : '')); });
-    root.append(h('div', { class: 'toolbar' }, seg));
-    var items = S().notes.filter(function (n) { return nf === 'all' || n.kind === nf; });
+    var qs = h('input', { class: 'nsearch', type: 'search', dir: 'auto', value: nq, placeholder: _t('nt.search'), 'aria-label': _t('nt.search') });
+    qs.addEventListener('input', function () { nq = qs.value; clearTimeout(qs._t); qs._t = setTimeout(function () { rerender(); var q2 = document.querySelector('.nsearch'); if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 250); });
+    root.append(h('div', { class: 'toolbar' }, seg, qs));
+    var allTags = {}; S().notes.forEach(function (n) { tagsOf(n).forEach(function (t) { allTags[t] = (allTags[t] || 0) + 1; }); });
+    var tagKeys = Object.keys(allTags).sort(function (a, b) { return allTags[b] - allTags[a] || a.localeCompare(b); }).slice(0, 14);
+    if (tagKeys.length) { var tb = h('div', { class: 'tagbar' }); tagKeys.forEach(function (t) { tb.append(h('button', { class: 'tagchip' + (ntag === t ? ' on' : ''), type: 'button', 'aria-pressed': String(ntag === t), onclick: function () { ntag = ntag === t ? '' : t; rerender(); } }, '#' + t)); }); root.append(tb); }
+    var ql = nq.trim().toLowerCase();
+    var items = S().notes.filter(function (n) {
+      if (!(nf === 'all' || n.kind === nf)) return false;
+      if (ntag && tagsOf(n).indexOf(ntag) < 0) return false;
+      return !ql || ((n.title || '') + ' ' + (n.text || '')).toLowerCase().indexOf(ql) > -1;
+    });
     if (!items.length) root.append(empty(_t('v.0278')));
     var g = h('div', { class: 'notes' });
     items.forEach(function (n) {
@@ -730,6 +787,7 @@
         noteBody(n),
         h('div', { class: 'nfoot' }, h('small', { class: 'muted', text: OS.i18n.date(n.at) }),
           h('span', { class: 'nbtn' },
+            h('button', { class: 'mini', type: 'button', onclick: function () { readNote(n); } }, _t('rc.read')),
             n.kind === 'dump' ? h('button', { class: 'mini', type: 'button', onclick: function () { U.addTask({ title: n.text.slice(0, 140), date: U.today() }); S().notes.splice(S().notes.indexOf(n), 1); save(); U.toast(_t('v.0279')); rerender(); } }, _t('v.0280')) : null,
             n.kind === 'dump' ? h('button', { class: 'mini', type: 'button', onclick: function () { n.kind = 'note'; n.title = ''; save(); rerender(); } }, _t('v.0281')) : h('button', { class: 'mini', type: 'button', onclick: function () { editNote(n); } }, _t('v.0049')),
             h('button', { class: 'mini', type: 'button', 'aria-label': _t('v.0256'), onclick: function () { S().notes.splice(S().notes.indexOf(n), 1); save(); rerender(); } }, '✕'))));
@@ -1246,17 +1304,19 @@
       };
       r.readAsText(f);
     }
+    var incDone = h('input', { type: 'checkbox', checked: true }), incNotes = h('input', { type: 'checkbox', checked: true });
     var file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
     file.addEventListener('change', function () { var f = file.files[0]; file.value = ''; if (f) importFlow(f); });
     root.append(card(_t('v.0593'), h('div', null,
       h('p', { text: _t('v.0594') }),
       h('p', { class: 'muted', text: _t('v.0596',{last:last}) }),
-      h('div', { class: 'row' }, btn(_t('v.0597'), function () { OS.exportData('json'); rerender(); }, 'primary'), btn(_t('exp.md'), function () { OS.exportData('md'); rerender(); }), btn(_t('v.0599'), function () { file.click(); }), btn(_t('v.0600'), function () {
+      h('div', { class: 'row' }, btn(_t('v.0597'), function () { OS.exportData('json'); rerender(); }, 'primary'), btn(_t('exp.md'), function () { OS.exportData('md', { done: incDone.checked, notes: incNotes.checked }); rerender(); }), btn(_t('v.0599'), function () { file.click(); }), btn(_t('v.0600'), function () {
         var rows = [[_t('v.0329'), _t('v.0601'), _t('v.0602'), _t('v.0603'), _t('v.0604')]].concat(S().sessions.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).map(function (x) { var sk = U.byId(S().skills, x.skillId); return [x.date, sk ? sk.name : '', x.minutes, x.note || '', x.src || '']; }));
         var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
         var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'study-log-' + U.today() + '.csv' });
         document.body.append(a); a.click(); a.remove();
-      }), file))));
+      }), file),
+      h('div', { class: 'row exp-opts' }, h('label', { class: 'chk' }, incDone, h('span', { text: _t('exp.optDone') })), h('label', { class: 'chk' }, incNotes, h('span', { text: _t('exp.optNotes') }))))));
     var qBox = h('div');
     function drawQ() {
       qBox.textContent = '';
@@ -1273,7 +1333,7 @@
     var snaps = U.snapList(), sb = h('div', { class: 'slog' });
     if (!snaps.length) sb.append(h('p', { class: 'muted', text: _t('v.0611') }));
     snaps.forEach(function (sn) { sb.append(h('div', { class: 'logrow snap' }, h('span', { class: 'ld', text: U.nice(sn.date) }), h('span', { class: 'lm', text: sn.kb + ' KB' }), h('span'), h('span'), h('button', { class: 'mini', type: 'button', onclick: function () { U.confirmBox(_t('v.0614',{nice:U.nice(sn.date)}), function () { if (U.snapRestore(sn.key)) location.reload(); }); } }, _t('v.0615')))); });
-    root.append(card(_t('v.0616'), h('div', null, h('p', { class: 'muted', text: _t('v.0617') }), sb)));
+    root.append(card(_t('v.0616'), h('div', null, h('p', { class: 'muted', text: _t('v.0617') }), sb, h('div', { class: 'row' }, btn(_t('snap.now'), function () { U.toast(U.snapNow() ? _t('snap.done') : _t('snap.fail')); rerender(); })))));
     (function () {
       var pre = U.safety.pre(), cor = U.safety.corrupt(), box = h('div');
       var inf = U.storageInfo(), pct = Math.min(100, inf.total / inf.limit * 100), kb = function (n) { return Math.round(n / 1024) + ' KB'; };

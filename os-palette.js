@@ -11,12 +11,18 @@
       { k: 'cmd.timer', run: function () { OS.pomo.set('work'); OS.pomo.start(); U.toast(_t('cmd.timerOn')); }, kw: 'timer focus pomodoro start' },
       { k: 'cmd.theme', run: function () { OS.toggleTheme(); }, kw: 'theme dark light' },
       { k: 'cmd.export', run: function () { OS.exportData('json'); }, kw: 'export backup json' },
-      { k: 'cmd.exportMd', run: function () { OS.exportData('md'); }, kw: 'export backup markdown' }
+      { k: 'cmd.exportMd', run: function () { OS.exportData('md'); }, kw: 'export backup markdown' },
+      { k: 'cmd.snap', run: function () { U.toast(U.snapNow() ? _t('snap.done') : _t('snap.fail')); }, kw: 'snapshot backup restore' },
+      { k: 'cmd.pause', run: function () { OS.pomo.pause(); }, kw: 'pause stop timer' },
+      { k: 'cmd.focusMode', run: function () { OS.focusMode(!document.body.classList.contains('focus')); }, kw: 'focus mode zen' },
+      { k: 'cmd.newNote', run: function () { U.capture('note'); }, kw: 'note write' }
     ].map(function (x) { return { kind: _t('cmd.kind'), title: _t(x.k), kw: x.kw, run: x.run }; });
     Object.keys(OS.i18n.langs).forEach(function (code) {
       if (code === OS.i18n.lang) return;
       c.push({ kind: _t('cmd.lang'), title: OS.i18n.langs[code].name, kw: 'language ' + code, run: function () { OS.i18n.setLang(code); } });
     });
+    OS.S.projects.slice(0, 6).forEach(function (pr) { c.push({ kind: _t('c.0048'), title: pr.name, kw: 'project', run: function () { OS.go('projects/' + pr.id); } }); });
+    OS.S.skills.slice(0, 6).forEach(function (sk) { c.push({ kind: _t('c.0049'), title: sk.name, kw: 'skill', run: function () { OS.go('skills'); } }); });
     var nav = document.querySelectorAll('#nav a[data-v], #navset');
     for (var i = 0; i < nav.length; i++) (function (a) {
       var tx = (a.querySelector('span') || a).textContent.trim(); if (!tx) return;
@@ -79,4 +85,25 @@
     items = build(''); sel = 0; paint(); input.focus();
   }
   OS.palette = open;
+
+  /* phone action bar: Today, search, add, timer. It steps aside while the keyboard is open. */
+  function bar() {
+    if (document.getElementById('mbar')) return;
+    function b(id, icon, label, fn) { return h('button', { class: 'mb-i', id: id, type: 'button', 'aria-label': label, onclick: fn }, h('i', { text: icon, 'aria-hidden': 'true' }), h('span', { text: label })); }
+    var el = h('nav', { id: 'mbar', class: 'mbar', 'aria-label': _t('mb.label') },
+      b('mb-today', '\u25C9', _t('c.0097'), function () { OS.go('today'); }),
+      b('mb-find', '\u2315', _t('mb.find'), function () { open(); }),
+      b('mb-add', '+', _t('h.add'), function () { U.capture(); }),
+      b('mb-timer', '\u25D4', _t('c.0104'), function () { OS.go('pomodoro'); }));
+    document.body.append(el);
+    function kbd() {
+      var a = document.activeElement, typing = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+      var vv = window.visualViewport, shrunk = vv && vv.height < window.innerHeight * 0.78;
+      document.body.classList.toggle('kbd', typing && (shrunk || true));
+    }
+    document.addEventListener('focusin', kbd); document.addEventListener('focusout', function () { setTimeout(kbd, 60); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', kbd);
+    OS.on('tick', function () { var t = document.getElementById('mb-timer'); if (t) t.classList.toggle('run', !!OS.S.pomo.running); });
+  }
+  OS.on('rendered', bar);
 })();

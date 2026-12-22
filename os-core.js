@@ -125,7 +125,7 @@
       x.date = vday(x.date); x.minutes = num(x.minutes, -1, 0, 1440); if (!x.date || x.minutes < 0) return null;
       x.skillId = str(x.skillId); x.taskId = str(x.taskId); x.note = str(x.note); x.src = str(x.src); x.at = num(x.at, 0, 0); return x;
     },
-    notes: function (x) { x.kind = x.kind === 'dump' ? 'dump' : 'note'; x.text = str(x.text); x.title = str(x.title); x.at = num(x.at, 0, 0); return (x.text || x.title) ? x : null; },
+    notes: function (x) { x.kind = x.kind === 'dump' ? 'dump' : 'note'; x.text = str(x.text); x.title = str(x.title); x.at = num(x.at, 0, 0); x.seen = num(x.seen, 0, 0); return (x.text || x.title) ? x : null; },
     lists: function (x) {
       x.name = str(x.name) || _t('c.0052');
       x.items = (Array.isArray(x.items) ? x.items : []).map(function (i) { return typeof i === 'string' ? { t: i, done: false } : (isObj(i) ? { t: str(i.t), done: !!i.done } : null); }).filter(Boolean);
@@ -215,15 +215,15 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
   /* instant local export (nothing leaves the device): the whole data as JSON, or a readable Markdown file */
-  function toMarkdown() {
+  function toMarkdown(o) {
+    o = o || {};
     var L = [], d = S, td = today(), nm = appName();
     function esc(x) { return String(x == null ? '' : x).replace(/\r?\n/g, ' ').trim(); }
     L.push('# ' + nm, '', '> ' + _t('exp.date', { date: td }), '');
     var open = d.tasks.filter(function (t) { return t.status !== 'done'; }), done = d.tasks.filter(function (t) { return t.status === 'done'; });
     L.push('## ' + _t('exp.tasks') + ' (' + open.length + ')', '');
     open.forEach(function (t) { L.push('- [ ] ' + esc(t.title) + (t.date ? ' (' + t.date + ')' : '')); });
-    L.push('', '## ' + _t('exp.done') + ' (' + done.length + ')', '');
-    done.slice(0, 500).forEach(function (t) { L.push('- [x] ' + esc(t.title)); });
+    if (o.done !== false) { L.push('', '## ' + _t('exp.done') + ' (' + done.length + ')', ''); done.slice(0, 500).forEach(function (t) { L.push('- [x] ' + esc(t.title)); }); }
     L.push('', '## ' + _t('exp.projects'), '');
     d.projects.forEach(function (p) { L.push('- ' + esc(p.name)); });
     L.push('', '## ' + _t('exp.habits'), '');
@@ -233,13 +233,12 @@
     Object.keys(by).sort().forEach(function (k) { L.push('- ' + k + ': ' + by[k] + ' ' + _t('exp.min')); });
     L.push('', '## ' + _t('exp.scratch'), '');
     Object.keys(d.scratch || {}).sort().forEach(function (k) { if (String(d.scratch[k]).trim()) L.push('### ' + k, '', d.scratch[k], ''); });
-    L.push('', '## ' + _t('exp.notes'), '');
-    d.notes.forEach(function (n) { L.push('- ' + (n.title ? '**' + esc(n.title) + '** ' : '') + esc(n.text)); });
+    if (o.notes !== false) { L.push('', '## ' + _t('exp.notes'), ''); d.notes.forEach(function (n) { L.push('- ' + (n.title ? '**' + esc(n.title) + '** ' : '') + esc(n.text)); }); }
     return L.join('\n') + '\n';
   }
-  function exportData(kind) {
+  function exportData(kind, o) {
     var st = S.settings;
-    if (kind === 'md') download('life-os-' + today() + '.md', toMarkdown(), 'text/markdown;charset=utf-8');
+    if (kind === 'md') download('life-os-' + today() + '.md', toMarkdown(o), 'text/markdown;charset=utf-8');
     else download('life-os-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json');
     st.lastBackup = Date.now(); save(); toast(_t('exp.done2'));
   }
@@ -448,18 +447,19 @@
   var SNAP = 'ya-os-snap-', SNAP_KEEP = 3;
   function snapKeys() { var k = []; try { for (var i = 0; i < localStorage.length; i++) { var n = localStorage.key(i); if (n && /^ya-os-snap-\d{4}-\d{2}-\d{2}$/.test(n)) k.push(n); } } catch (e) { /* ignore */ } return k.sort().reverse(); }
   function trimSnaps() { try { snapKeys().slice(SNAP_KEEP).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* ignore */ } }
-  function snapshot() {
-    if (locked) return;
+  function snapshot(force) {
+    if (locked) return false;
     try {
       var key = SNAP + today();
       trimSnaps();
-      if (localStorage.getItem(key)) return;
+      if (!force && localStorage.getItem(key)) return false;
       var av = S.profile && S.profile.avatar; if (av) S.profile.avatar = '';
       var json; try { json = JSON.stringify(S); } finally { if (av) S.profile.avatar = av; }
-      if (json.length > 2.5e6 || (!S.tasks.length && !S.sessions.length && !S.notes.length)) return;
+      if (json.length > 2.5e6 || (!S.tasks.length && !S.sessions.length && !S.notes.length)) return false;
       localStorage.setItem(key, json);   /* if the store is full, skip: never fight the real data for space */
-      trimSnaps();
+      trimSnaps(); return true;
     } catch (e) { /* storage full: skip silently */ }
+    return false;
   }
   function snapClear() { try { snapKeys().forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* ignore */ } }
   /* rough picture of what this browser store holds (UTF-16 characters, close to the usual ~5 MB limit) */
@@ -744,6 +744,9 @@
     if (pill) {
       pill.textContent = (P.running ? '● ' : '') + clock(left);
       pill.classList.toggle('on', P.running);
+      var pl = P.mode === 'free' ? 0 : planSecs(), pr = pl ? Math.max(0, Math.min(1, 1 - left / pl)) : 0;
+      pill.style.setProperty('--p', (P.running || P.left < pl ? pr * 100 : 0).toFixed(1) + '%');
+      var pt = P.taskId ? byId(S.tasks, P.taskId) : null; if (!pill.dataset.t0) pill.dataset.t0 = pill.title; pill.title = pt && P.running ? pt.title : pill.dataset.t0;
     }
     document.title = P.running ? clock(left) + ' · ' + MODE_NAME[P.mode] : appName();
   });
@@ -1012,7 +1015,7 @@
     toast: toast, modal: modal, confirmBox: confirmBox, form: form, quickAdd: quickAdd, capture: capture, editTask: editTask, addTask: addTask, taskFields: taskFields,
     openStudy: openStudy, areaOptions: areaOptions, projectOptions: projectOptions, skillOptions: skillOptions, AREA_COLORS: AREA_COLORS,
     weekOrder: weekOrder, dayIdx: dayIdx, isoWeek: isoWeek, weeksInYear: weeksInYear, weekNo: weekNo, isoMonday: isoMonday, timeInfo: timeInfo,
-    seed: seed, migrate: migrate, ACCENTS: ACCENTS, snapList: snapList, snapRestore: snapRestore, snapClear: snapClear, storageInfo: storageInfo, appName: appName, saveNow: saveNow, memoryOnly: function () { return memoryOnly; }, byTime: byTime,
+    seed: seed, migrate: migrate, ACCENTS: ACCENTS, snapList: snapList, snapNow: function () { saveNow(); return snapshot(true); }, snapRestore: snapRestore, snapClear: snapClear, storageInfo: storageInfo, appName: appName, saveNow: saveNow, memoryOnly: function () { return memoryOnly; }, byTime: byTime,
     validate: validateAndMigrate, hasUserData: hasUserData, mergeData: mergeData, wipeLocal: wipeLocal, download: download,
     safety: { corrupt: corruptText, pre: function () { try { var t = localStorage.getItem(PRE_KEY); return t ? validateAndMigrate(JSON.parse(t)) : null; } catch (e) { return null; } }, clear: function (k) { try { localStorage.removeItem(k === 'corrupt' ? CORRUPT_KEY : PRE_KEY); } catch (e) { /* ignore */ } if (k === 'corrupt') corruptRaw = ''; } },
     /* every replacement first stores the current data in 'ya-os-prerestore' */
@@ -1032,7 +1035,7 @@
       h('span', { class: 'ub-t', text: _t('c.0172') }),
       h('button', { class: 'ub-b', type: 'button', onclick: function () { exportData('json'); } }, _t('upd.backup')),
       h('button', { class: 'ub-b go', type: 'button', onclick: function () {
-        saveNow(); var w = OS.swReg && OS.swReg.waiting;
+        saveNow(); snapshot(true); var w = OS.swReg && OS.swReg.waiting;
         if (w) w.postMessage({ type: 'SKIP_WAITING' }); else location.reload();
       } }, _t('upd.now'))));
   }
