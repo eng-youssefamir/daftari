@@ -10,17 +10,34 @@
   var KEYSTORE = 'ya-os-ai';
   function cfg() { try { var c = JSON.parse(localStorage.getItem(KEYSTORE) || 'null'); if (c && !c.provider) c.provider = 'gemini'; return c; } catch (e) { return null; } }
   function setCfg(c) { try { if (c) localStorage.setItem(KEYSTORE, JSON.stringify(c)); else localStorage.removeItem(KEYSTORE); } catch (e) { /* ignore */ } }
-  var msgs = [], hist = [], busy = false, slow = false;   /* msgs: what is shown. hist: neutral turns, converted per provider. both live for this tab only */
+  var msgs = [], hist = [], busy = false, slow = false, activeAc = null, lastMs = 0;
 
-  function req(url, headers, body) {
+  function cleanBase(u, fallback) {
+    var s = String(u || '').trim().replace(/\/+$/, '');
+    return s || fallback;
+  }
+
+  function req(url, headers, body, timeoutMs) {
     headers = Object.assign({ 'Content-Type': 'application/json' }, headers);
-    var ac = window.AbortController ? new AbortController() : null, to = ac && setTimeout(function () { ac.abort(); }, 50000);
+    var ac = window.AbortController ? new AbortController() : null;
+    activeAc = ac;
+    var t0 = Date.now();
+    var to = ac && setTimeout(function () { ac.abort(); }, timeoutMs || 50000);
     return fetch(url, { method: body ? 'POST' : 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, signal: ac ? ac.signal : undefined }).then(function (r) {
       clearTimeout(to);
+      if (activeAc === ac) activeAc = null;
+      lastMs = Date.now() - t0;
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error((j.error && (j.error.message || j.error)) || 'HTTP ' + r.status); e.status = r.status; throw e; } return j; });
-    }, function (e) { clearTimeout(to); if (e && e.name === 'AbortError') { var t = new Error('timeout'); t.status = 0; t.timeout = true; throw t; } throw e; });
+    }, function (e) {
+      clearTimeout(to);
+      if (activeAc === ac) activeAc = null;
+      lastMs = Date.now() - t0;
+      if (e && e.name === 'AbortError') { var t = new Error(busy ? 'timeout' : 'cancelled'); t.status = 0; t.timeout = busy; t.cancelled = !busy; throw t; }
+      throw e;
+    });
   }
   function errText(e) {
+    if (e && e.cancelled) return 'تم إيقاف الطلب.';
     var s = e.status, m = String(e.message || '');
     if (e.timeout) return _t('a.0001');
     if (/failed to fetch|networkerror|load failed/i.test(m)) return _t('a.0002');
@@ -35,15 +52,19 @@
   function verSort(a, b) { var na = (a.match(/\d+(?:\.\d+)?/g) || ['0']).map(parseFloat), nb = (b.match(/\d+(?:\.\d+)?/g) || ['0']).map(parseFloat); for (var i = 0; i < 3; i++) { if ((nb[i] || 0) !== (na[i] || 0)) return (nb[i] || 0) - (na[i] || 0); } return a.length - b.length; }
   function jsonArgs(s) { try { return typeof s === 'string' ? JSON.parse(s || '{}') : (s || {}); } catch (e) { return {}; } }
 
-  /* every provider exposes: models(key) -> model id | throws, call(cfg, system, turns) -> {text, calls:[{id,name,args}], raw} */
   var PROVIDERS = {
     gemini: {
       label: _t('a.0011'), free: true, url: 'https://aistudio.google.com/apikey', urlText: 'aistudio.google.com/apikey', hint: 'AIza…',
+      defaultBase: 'https://generativelanguage.googleapis.com/v1beta',
       steps: [_t('a.0012'), _t('a.0013')], note: _t('a.0014'),
-      models: function (k) { return req('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { 'x-goog-api-key': k }).then(function (l) {
-        var ok = (l.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace('models/', ''); });
-        if (ok.indexOf('gemini-flash-latest') >= 0) return 'gemini-flash-latest';
-        return ok.filter(function (n) { return /^gemini-[\d.]+-flash$/.test(n); }).sort(verSort)[0] || ok.filter(function (n) { return /flash/.test(n) && !/(image|tts|live|thinking|lite|preview|exp)/.test(n); })[0] || ok[0] || null; }); },
+      models: function (k, base) {
+        var root = cleanBase(base, PROVIDERS.gemini.defaultBase);
+        return req(root + '/models?pageSize=200', { 'x-goog-api-key': k }).then(function (l) {
+          var ok = (l.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace('models/', ''); });
+          if (ok.indexOf('gemini-flash-latest') >= 0) return 'gemini-flash-latest';
+          return ok.filter(function (n) { return /^gemini-[\d.]+-flash$/.test(n); }).sort(verSort)[0] || ok.filter(function (n) { return /flash/.test(n) && !/(image|tts|live|thinking|lite|preview|exp)/.test(n); })[0] || ok[0] || null;
+        });
+      },
       call: function (c, sys, turns, tools, opt) {
         opt = opt || {}; tools = tools || [];
         var contents = turns.map(function (t) {
@@ -52,13 +73,13 @@
           return { role: 'user', parts: t.results.map(function (r) { return { functionResponse: { name: r.name, response: r.out } }; }) };
         });
         var up = function (s) { return JSON.parse(JSON.stringify(s), function (k, v) { return k === 'type' && typeof v === 'string' ? v.toUpperCase() : v; }); };
-        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + c.model + ':generateContent', hd = { 'x-goog-api-key': c.key };
+        var root = cleanBase(c.baseUrl, PROVIDERS.gemini.defaultBase);
+        var url = root + '/models/' + c.model + ':generateContent', hd = { 'x-goog-api-key': c.key };
         var body = { systemInstruction: { parts: [{ text: sys }] }, contents: contents, generationConfig: { temperature: opt.temp == null ? 0.6 : opt.temp, maxOutputTokens: opt.max || 2048 } };
         if (tools.length) body.tools = [{ functionDeclarations: tools.map(function (t) { return { name: t.name, description: t.description, parameters: up(t.schema) }; }) }];
-        /* thinking makes answers slow and eats the token budget: switch it off when the model allows it */
         if (!PROVIDERS.gemini.noThinkCfg) body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        return req(url, hd, body).catch(function (e) {
-          if (e.status === 400 && body.generationConfig.thinkingConfig) { PROVIDERS.gemini.noThinkCfg = true; delete body.generationConfig.thinkingConfig; return req(url, hd, body); }
+        return req(url, hd, body, opt.timeout).catch(function (e) {
+          if (e.status === 400 && body.generationConfig.thinkingConfig) { PROVIDERS.gemini.noThinkCfg = true; delete body.generationConfig.thinkingConfig; return req(url, hd, body, opt.timeout); }
           throw e;
         }).then(function (j) {
           var cand = j.candidates && j.candidates[0], parts = (cand && cand.content && cand.content.parts) || [];
@@ -69,11 +90,16 @@
     },
     claude: {
       label: _t('a.0017'), free: false, url: 'https://console.anthropic.com/settings/keys', urlText: 'console.anthropic.com', hint: 'sk-ant-…',
+      defaultBase: 'https://api.anthropic.com/v1',
       steps: [_t('a.0018'), _t('a.0019')], note: _t('a.0020'),
       hd: function (k) { return { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }; },
-      models: function (k) { return req('https://api.anthropic.com/v1/models?limit=100', PROVIDERS.claude.hd(k)).then(function (l) {
-        var ids = (l.data || []).map(function (m) { return m.id; }), nodate = function (n) { return !/-\d{8}$/.test(n); };
-        return ids.filter(function (n) { return /haiku/.test(n) && nodate(n); }).sort(verSort)[0] || ids.filter(function (n) { return /haiku/.test(n); }).sort(verSort)[0] || ids.filter(function (n) { return /sonnet/.test(n) && nodate(n); }).sort(verSort)[0] || ids[0] || null; }); },
+      models: function (k, base) {
+        var root = cleanBase(base, PROVIDERS.claude.defaultBase);
+        return req(root + '/models?limit=100', PROVIDERS.claude.hd(k)).then(function (l) {
+          var ids = (l.data || []).map(function (m) { return m.id; }), nodate = function (n) { return !/-\d{8}$/.test(n); };
+          return ids.filter(function (n) { return /haiku/.test(n) && nodate(n); }).sort(verSort)[0] || ids.filter(function (n) { return /haiku/.test(n); }).sort(verSort)[0] || ids.filter(function (n) { return /sonnet/.test(n) && nodate(n); }).sort(verSort)[0] || ids[0] || null;
+        });
+      },
       call: function (c, sys, turns, tools, opt) {
         opt = opt || {}; tools = tools || [];
         var messages = turns.map(function (t) {
@@ -83,7 +109,8 @@
         });
         var cb = { model: c.model, max_tokens: opt.max || 2048, system: sys, messages: messages }; if (opt.temp != null) cb.temperature = opt.temp;
         if (tools.length) cb.tools = tools.map(function (t) { return { name: t.name, description: t.description, input_schema: t.schema }; });
-        return req('https://api.anthropic.com/v1/messages', PROVIDERS.claude.hd(c.key), cb).then(function (j) {
+        var root = cleanBase(c.baseUrl, PROVIDERS.claude.defaultBase);
+        return req(root + '/messages', PROVIDERS.claude.hd(c.key), cb, opt.timeout).then(function (j) {
           var bl = j.content || [];
           return { text: bl.filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('').trim(), calls: bl.filter(function (b) { return b.type === 'tool_use'; }).map(function (b) { return { id: b.id, name: b.name, args: b.input || {} }; }), raw: bl.length ? bl : null };
         });
@@ -91,10 +118,15 @@
     },
     openai: {
       label: _t('a.0021'), free: false, url: 'https://platform.openai.com/api-keys', urlText: 'platform.openai.com/api-keys', hint: 'sk-…',
+      defaultBase: 'https://api.openai.com/v1',
       steps: [_t('a.0022'), _t('a.0023')], note: _t('a.0024'),
-      models: function (k) { return req('https://api.openai.com/v1/models', { Authorization: 'Bearer ' + k }).then(function (l) {
-        var ids = (l.data || []).map(function (m) { return m.id; }), clean = function (n) { return !/(audio|realtime|image|tts|transcribe|search|codex|instruct|\d{4}-\d{2}-\d{2}|-\d{4}$)/.test(n); };
-        return ids.filter(function (n) { return /^gpt-[\d.]+-mini$/.test(n); }).sort(verSort)[0] || ids.filter(function (n) { return /^gpt-.*mini/.test(n) && clean(n); }).sort(verSort)[0] || ids.filter(function (n) { return /^gpt-/.test(n) && clean(n); }).sort(verSort)[0] || null; }); },
+      models: function (k, base) {
+        var root = cleanBase(base, PROVIDERS.openai.defaultBase);
+        return req(root + '/models', { Authorization: 'Bearer ' + k }).then(function (l) {
+          var ids = (l.data || []).map(function (m) { return m.id; }), clean = function (n) { return !/(audio|realtime|image|tts|transcribe|search|codex|instruct|\d{4}-\d{2}-\d{2}|-\d{4}$)/.test(n); };
+          return ids.filter(function (n) { return /^gpt-[\d.]+-mini$/.test(n); }).sort(verSort)[0] || ids.filter(function (n) { return /^gpt-.*mini/.test(n) && clean(n); }).sort(verSort)[0] || ids.filter(function (n) { return /^gpt-/.test(n) && clean(n); }).sort(verSort)[0] || null;
+        });
+      },
       call: function (c, sys, turns, tools, opt) {
         opt = opt || {}; tools = tools || [];
         var messages = [{ role: 'system', content: sys }];
@@ -105,7 +137,8 @@
         });
         var ob = { model: c.model, messages: messages, max_completion_tokens: opt.max || 1500 };
         if (tools.length) ob.tools = tools.map(function (t) { return { type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }; });
-        return req('https://api.openai.com/v1/chat/completions', { Authorization: 'Bearer ' + c.key }, ob).then(function (j) {
+        var root = cleanBase(c.baseUrl, PROVIDERS.openai.defaultBase);
+        return req(root + '/chat/completions', { Authorization: 'Bearer ' + c.key }, ob, opt.timeout).then(function (j) {
           var m = j.choices && j.choices[0] && j.choices[0].message; if (!m) return { text: '', calls: [], raw: null };
           return { text: (m.content || '').trim(), calls: (m.tool_calls || []).map(function (t) { return { id: t.id, name: t.function.name, args: jsonArgs(t.function.arguments) }; }), raw: { role: 'assistant', content: m.content || null, tool_calls: m.tool_calls } };
         });
@@ -113,10 +146,9 @@
     }
   };
 
-  /* ---------- what the model may see ---------- */
   function clip(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, n || 80); }
   function areaName(id) { var a = U.areaOf(id); return a ? a.name : ''; }
-  function shares() { var c = cfg(); return !c || c.share !== false; }   /* titles of tasks / notes etc. are shared unless the person switches it off */
+  function shares() { var c = cfg(); return !c || c.share !== false; }
   function appName() { return clip((S().settings && S().settings.name) || _t('app.name'), 30); }
   function context() {
     var st = S(), I = OS.ins, td = U.today(), cf = I.cfg(), ev = I.evaluate(U.addDays(td, -6), td), P = I.profile(14);
@@ -195,7 +227,6 @@
   function findProject(nm) { var p = findIn(S().projects, nm, 'name'); return p ? p.id : ''; }
   function act(t) { msgs.push({ r: 'act', t: t }); }
   var DEL = { delete_task: ['tasks', _t('a.0028'), 'title'], delete_event: ['events', _t('a.0029'), 'title'], delete_goal: ['goals', _t('a.0030'), 'title'], delete_habit: ['habits', _t('a.0031'), 'name'], delete_project: ['projects', _t('a.0032'), 'name'], delete_note: ['notes', _t('a.0033'), 'text'], delete_list: ['lists', _t('a.0034'), 'name'] };
-  /* ---------- change log with undo (kept in this browser only; never synced, never sent to the model) ---------- */
   var LOGKEY = 'ya-os-ai-log', LIMIT = 5, SKIP = { pomo: 1, updated: 1, created: 1, v: 1, profile: 1 };
   function stab(x) { return JSON.stringify(x, function (k, v) { if (v && typeof v === 'object' && !Array.isArray(v)) { var o = {}; Object.keys(v).sort().forEach(function (q) { o[q] = v[q]; }); return o; } return v; }); }
   function hsh(x) { var t = stab(x) || '', n = 5381, i; for (i = 0; i < t.length; i++) n = ((n << 5) + n + t.charCodeAt(i)) | 0; return n; }
@@ -241,7 +272,6 @@
     storeLog(l.filter(function (x) { return x.id !== id; }));
     OS.save(); U.toast(skipped ? _t('a.0045',{done:done, skipped:skipped}) : _t('a.0046')); return true;
   }
-  /* writes that need a click: settings, and anything past LIMIT in one reply */
   var gate = null;
   var PENDING = _t('a.0047');
 
@@ -428,17 +458,15 @@
         if (res.raw) hist.push({ role: 'assistant', raw: res.raw });
         if (res.text) msgs.push({ r: 'a', t: res.text });
         if (res.calls.length && res.raw) {
-          /* every tool call must be answered, otherwise the next request is rejected */
           hist.push({ role: 'tool', results: res.calls.map(function (k, i) { return { id: k.id, name: k.name, out: i < 30 ? runTool(k.name, k.args) : { ok: false, error: _t('a.0141') } }; }) }); paintChat();
           if (loops++ < 5) return step();
         }
         done();
       }).catch(function (e) { msgs.push({ r: 'err', t: errText(e) }); done(); });
     })();
-    function done() { busy = false; slow = false; clearTimeout(slowT); var e = logEnd(before, clip(text, 50)); if (e) msgs.push({ r: 'undo', id: e.id, t: undoText(e) }); paintChat(); }
+    function done() { busy = false; slow = false; activeAc = null; clearTimeout(slowT); var e = logEnd(before, clip(text, 50)); if (e) msgs.push({ r: 'undo', id: e.id, t: undoText(e) }); paintChat(); }
   }
 
-  /* ---------- organise a brain dump: one request, JSON back, nothing saved until the person approves ---------- */
   var ORG_TYPES = [['task', _t('a.0142')], ['goal', _t('a.0143')], ['habit', _t('a.0144')], ['event', _t('a.0145')], ['note', _t('a.0106')], ['drop', _t('a.0146')]];
   function orgSystem() {
     var ar = S().areas.map(function (a) { return a.name; }).join(', '), td = U.today();
@@ -471,7 +499,6 @@
     U.modal(_t('a.0148'), h('div', null, h('p', { text: _t('a.0149') }),
       h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', type: 'button', onclick: function () { document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); }); OS.go('assistant'); } }, _t('a.0150')))));
   }
-  /* opts: {text, ids, onDone}. text = unsaved text from the box; ids = saved quick thoughts to organise (and replace) */
   function organizeFlow(opts) {
     var c = cfg(); if (!c || !PROVIDERS[c.provider]) { noKey(); return; }
     var body = h('div'), dlg = U.modal(_t('a.0151'), body, [], { wide: true, noFocus: true }), P = PROVIDERS[c.provider];
@@ -532,9 +559,6 @@
   }
   OS.ai = { organizeFlow: organizeFlow, ready: function () { var c = cfg(); return !!(c && PROVIDERS[c.provider]); }, label: function () { var c = cfg(); return c && PROVIDERS[c.provider] ? PROVIDERS[c.provider].label.replace(/ \(.*/, '') : ''; } };
 
-
-  /* ---------- screen ---------- */
-  /* minimal markdown (bold, bullets, numbered lines) built with DOM nodes, never innerHTML */
   function inline(t, parent) { String(t).split(/(\*\*[^*]+\*\*)/).forEach(function (p) { if (/^\*\*[^*]+\*\*$/.test(p)) parent.append(h('b', { text: p.slice(2, -2) })); else if (p) parent.append(document.createTextNode(p.replace(/\*\*/g, ''))); }); }
   function mdNode(text) {
     var box = h('div', { class: 'md', dir: 'auto' }), ul = null;
@@ -576,7 +600,12 @@
     chatEl.textContent = '';
     if (!msgs.length) chatEl.append(h('div', { class: 'ai-hello' }, h('b', { text: _t('a.0188') }), h('p', { class: 'muted', text: _t('a.0189') })));
     msgs.forEach(function (m) { chatEl.append(bubble(m)); });
-    if (busy) { chatEl.append(h('div', { class: 'ai-m a typing' }, h('span'), h('span'), h('span'))); if (slow) chatEl.append(h('p', { class: 'muted fine ctr', text: _t('a.0190') })); }
+    if (busy) {
+      var tb = h('div', { class: 'ai-m a typing' }, h('span'), h('span'), h('span'));
+      var stopBtn = h('button', { class: 'btn', type: 'button', onclick: function () { if (activeAc) activeAc.abort(); } }, 'إيقاف');
+      chatEl.append(h('div', { class: 'ai-act' }, tb, stopBtn));
+      if (slow) chatEl.append(h('p', { class: 'muted fine ctr', text: _t('a.0190') }));
+    }
     chatEl.scrollTop = chatEl.scrollHeight;
     paintLog();
   }
@@ -593,24 +622,31 @@
   }
   var selProv = 'gemini';
   function setup(root) {
-    var key = h('input', { type: 'password', dir: 'ltr', autocomplete: 'off', 'aria-label': _t('a.0193') }), msg = h('p', { class: 'amsg', role: 'status' });
+    var key = h('input', { type: 'password', dir: 'ltr', autocomplete: 'off', 'aria-label': _t('a.0193') });
+    var baseInp = h('input', { type: 'url', dir: 'ltr', autocomplete: 'off', 'aria-label': 'Endpoint Base URL' });
+    var msg = h('p', { class: 'amsg', role: 'status' });
     var save = h('button', { class: 'btn primary', type: 'button', text: _t('a.0194') });
     function build() {
       var P = PROVIDERS[selProv];
       key.placeholder = P.hint; key.value = '';
+      baseInp.placeholder = P.defaultBase; baseInp.value = '';
       var seg = h('div', { class: 'seg', role: 'group', 'aria-label': _t('a.0195') });
       Object.keys(PROVIDERS).forEach(function (id) { seg.append(h('button', { type: 'button', class: id === selProv ? 'on' : '', onclick: function () { selProv = id; wrapEl.replaceWith(wrapEl = build()); } }, PROVIDERS[id].label)); });
       return h('div', { class: 'ai-setup' }, seg,
         h('p', { text: _t('a.0197',{note:P.note}) }),
         h('ol', null, h('li', null, h('a', { href: P.url, target: '_blank', rel: 'noopener noreferrer', text: P.urlText }), (OS.i18n.rtl ? ' ← ' : ' → ') + P.steps[0]), h('li', { text: P.steps[1] }), h('li', { text: _t('a.0198') })),
-        h('div', { class: 'aform' }, key, save), msg,
+        h('div', { class: 'aform' }, key, baseInp, save), msg,
         h('p', { class: 'muted fine', text: _t('a.0201',{v:P.free ? '' : ' ' + _t('a.0200')}) }));
     }
     var wrapEl = build();
     save.addEventListener('click', function () {
-      var k = key.value.trim(), P = PROVIDERS[selProv]; if (k.length < 20) { msg.className = 'amsg bad'; msg.textContent = _t('a.0202'); return; }
+      var k = key.value.trim(), b = cleanBase(baseInp.value, PROVIDERS[selProv].defaultBase), P = PROVIDERS[selProv];
+      if (k.length < 20) { msg.className = 'amsg bad'; msg.textContent = _t('a.0202'); return; }
       save.disabled = true; msg.className = 'amsg'; msg.textContent = _t('a.0203');
-      P.models(k).then(function (m) { if (!m) throw new Error(_t('a.0204')); setCfg({ provider: selProv, key: k, model: m }); msgs = []; hist = []; U.toast(_t('a.0205')); OS.render(); }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = errText(e); save.disabled = false; });
+      P.models(k, b).then(function (m) {
+        if (!m) throw new Error(_t('a.0204'));
+        setCfg({ provider: selProv, key: k, model: m, baseUrl: b }); msgs = []; hist = []; U.toast(_t('a.0205')); OS.render();
+      }).catch(function (e) { msg.className = 'amsg bad'; msg.textContent = errText(e); save.disabled = false; });
     });
     root.append(OS.ui.card(_t('a.0206'), wrapEl));
   }
@@ -621,16 +657,16 @@
     chatEl = h('div', { class: 'ai-chat', role: 'log', 'aria-live': 'polite' });
     var inp = h('textarea', { rows: 1, placeholder: _t('a.0209'), dir: 'auto', 'aria-label': _t('a.0210'), maxlength: 600 });
     function send() { var t = inp.value.trim(); if (!t) return; inp.value = ''; ask(t); }
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     var chips = h('div', { class: 'ai-chips' });
     [[_t('a.0211'), _t('a.0212')], [_t('a.0213'), '', _t('a.0214') + ' '], [_t('a.0215'), _t('a.0216')], [_t('a.0217'), _t('a.0218')], [_t('a.0219'), _t('a.0220')], [_t('a.0221'), _t('a.0222')], [_t('a.0223'), _t('a.0224')]].forEach(function (q) { chips.append(h('button', { type: 'button', class: 'chip', onclick: function () { if (q[2]) { inp.value = q[2]; inp.focus(); } else ask(q[1]); } }, q[0])); });
     var shareChk = h('input', { type: 'checkbox', id: 'ai-share' }); shareChk.checked = c.share !== false;
     shareChk.addEventListener('change', function () { c.share = shareChk.checked; setCfg(c); U.toast(c.share ? _t('a.0225') : _t('a.0226')); });
     root.append(h('section', { class: 'card ai-card' }, chatEl, chips, h('label', { class: 'ai-share', for: 'ai-share' }, shareChk, h('span', { class: 'muted', text: _t('a.0227') })), h('div', { class: 'ai-in' }, inp, h('button', { class: 'btn primary', type: 'button', onclick: send }, _t('a.0228')))));
     logEl = h('section', { class: 'card ai-log' }); root.append(logEl); paintLog();
+    var latTxt = lastMs ? ' · ' + (lastMs / 1000).toFixed(1) + 's' : '';
     root.append(h('details', { class: 'selfrate' }, h('summary', { text: _t('a.0229') }), h('div', { class: 'vact' },
-      h('span', { class: 'muted', text: _t('a.0231',{label:PROVIDERS[c.provider].label, model:c.model}) }),
-      h('button', { class: 'btn', type: 'button', onclick: function () { PROVIDERS[c.provider].models(c.key).then(function (m) { if (m) { c.model = m; setCfg(c); U.toast(_t('a.0233',{m:m})); OS.render(); } }).catch(function (e) { U.toast(errText(e)); }); } }, _t('a.0234')),
+      h('span', { class: 'muted', text: _t('a.0231',{label:PROVIDERS[c.provider].label, model:c.model}) + latTxt }),
+      h('button', { class: 'btn', type: 'button', onclick: function () { PROVIDERS[c.provider].models(c.key, c.baseUrl).then(function (m) { if (m) { c.model = m; setCfg(c); U.toast(_t('a.0233',{m:m})); OS.render(); } }).catch(function (e) { U.toast(errText(e)); }); } }, _t('a.0234')),
       h('button', { class: 'btn', type: 'button', onclick: function () { msgs = []; hist = []; paintChat(); } }, _t('a.0235')),
       h('button', { class: 'btn danger', type: 'button', onclick: function () { U.confirmBox(_t('a.0236'), function () { setCfg(null); msgs = []; hist = []; OS.render(); }); } }, _t('a.0237')))));
     paintChat();
