@@ -85,7 +85,7 @@
       purpose: { mission: '', values: [] }, profile: { name: '', avatar: '' },
       quotes: [_t('c.0033'), _t('c.0034'), _t('c.0035'), _t('c.0036'), _t('c.0037'), _t('c.0038'), _t('c.0039'), _t('c.0040'), _t('c.0041'), _t('c.0042')],
       pomo: { mode: 'work', running: false, endsAt: 0, left: 25 * 60, plan: 25 * 60, acc: 0, startAt: 0, skillId: '', taskId: '', label: '', cycle: 0, lost: 0, endedAt: 0 },
-      settings: { name: _t('c.0043'), work: 25, short: 5, long: 15, longEvery: 4, autoBreak: false, autoFocus: false, sound: true, vol: 70, dailyGoal: 120, weeklyGoal: 600, weekStart: DEF_WS, accent: '', lastBackup: 0,
+      settings: { name: '', work: 25, short: 5, long: 15, longEvery: 4, autoBreak: false, autoFocus: false, sound: true, vol: 70, dailyGoal: 120, weeklyGoal: 600, weekStart: DEF_WS, accent: '', lastBackup: 0,
         columns: [['todo', _t('c.0044')], ['doing', _t('c.0045')], ['done', _t('c.0046')]] },
       created: Date.now()
     };
@@ -571,7 +571,7 @@
 
   /* ---------- pomodoro engine ---------- */
   var P = S.pomo;
-  function appName() { return (S.settings.name || _t('c.0043')); }
+  function appName() { return (S.settings.name || _t('app.name')); }
   OS.appName = appName;
   function paintBrand() { var b = $('.brand b'); if (b) b.textContent = appName(); }
   OS.paintBrand = paintBrand;
@@ -817,6 +817,44 @@
     box.hidden = false;
   }
 
+  /* quick capture: one line, Enter saves. A task goes to Today (or the open project, or the Inbox); an idea goes to the ideas inbox. */
+  var capKind = 'task';
+  function capture(kind) {
+    if (document.querySelector('dialog.cap[open]')) return;
+    capKind = kind === 'dump' || kind === 'note' ? 'note' : 'task';   /* every capture starts as a task; Tab switches */
+    var ta = h('textarea', { rows: 2, dir: 'auto', class: 'cap-in', placeholder: _t('cap.ph'), 'aria-label': _t('cap.title') });
+    var seg = h('div', { class: 'seg' }), where = h('small', { class: 'muted cap-where' });
+    function proj() { return current === 'projects' && arg ? S.projects.filter(function (p) { return p.id === arg; })[0] : null; }
+    function target() {
+      if (capKind === 'note') return { text: _t('cap.toNote') };
+      var p = proj(); if (p) return { text: _t('cap.toProject', { name: p.name }), projectId: p.id, date: '' };
+      if (current === 'today' || current === 'calendar') return { text: _t('cap.toToday'), date: today() };
+      return { text: _t('cap.toInbox'), date: '' };
+    }
+    function draw() {
+      seg.textContent = '';
+      [['task', _t('cap.task')], ['note', _t('cap.note')]].forEach(function (k) { seg.append(h('button', { type: 'button', class: k[0] === capKind ? 'on' : '', onclick: function () { capKind = k[0]; draw(); ta.focus(); } }, k[1])); });
+      where.textContent = target().text;
+    }
+    function flip() { capKind = capKind === 'task' ? 'note' : 'task'; draw(); }
+    function save() {
+      var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+      if (capKind === 'note') { S.notes.unshift({ id: uid(), kind: 'dump', text: v, at: Date.now() }); save_(); toast(_t('cap.savedNote')); }
+      else { var t = target(), lines = v.split('\n'); addTask({ title: lines[0].trim().slice(0, 200), notes: lines.slice(1).join('\n').trim(), date: t.date, projectId: t.projectId }); toast(_t('cap.savedTask')); }
+      dlg.close(); render();
+    }
+    function save_() { OS.save(); }
+    ta.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
+      else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); flip(); }
+    });
+    var foot = h('div', { class: 'dlg-foot cap-foot' }, h('small', { class: 'muted', text: _t('cap.hint') }),
+      h('span', { class: 'cap-btns' }, h('button', { class: 'btn', type: 'button', onclick: function () { dlg.close(); quickAdd(capKind === 'note' ? 'dump' : 'task'); } }, _t('cap.more')), h('button', { class: 'btn primary', type: 'button', onclick: save }, _t('cap.save'))));
+    var dlg = modal(_t('cap.title'), h('div', { class: 'cap-box' }, seg, ta, where, foot), [], { noFocus: true });
+    dlg.classList.add('cap'); draw(); setTimeout(function () { ta.focus(); }, 20);
+  }
+
   /* quick add: one dialog with a type switch */
   function quickAdd(kind) {
     kind = kind || 'task';
@@ -926,7 +964,7 @@
     $: $, h: h, svg: svg, uid: uid, clamp: clamp, DAYS: DAYS, DAYS_S: DAYS_S, MONTHS: MONTHS, num: fnum, ymd: ymd, parse: parse, today: today, addDays: addDays,
     weekStart: weekStart, nice: nice, fmtMin: fmtMin, hours: hours, p2: p2, occurs: occurs, isDone: isDone, toggleTask: toggleTask, isRep: isRep,
     tasksOn: tasksOn, overdue: overdue, byId: byId, areaOf: areaOf, skillMinutes: skillMinutes, minutesByDay: minutesByDay, habitStreak: habitStreak,
-    toast: toast, modal: modal, confirmBox: confirmBox, form: form, quickAdd: quickAdd, editTask: editTask, addTask: addTask, taskFields: taskFields,
+    toast: toast, modal: modal, confirmBox: confirmBox, form: form, quickAdd: quickAdd, capture: capture, editTask: editTask, addTask: addTask, taskFields: taskFields,
     openStudy: openStudy, areaOptions: areaOptions, projectOptions: projectOptions, skillOptions: skillOptions, AREA_COLORS: AREA_COLORS,
     weekOrder: weekOrder, dayIdx: dayIdx, isoWeek: isoWeek, weeksInYear: weeksInYear, weekNo: weekNo, isoMonday: isoMonday, timeInfo: timeInfo,
     seed: seed, migrate: migrate, ACCENTS: ACCENTS, snapList: snapList, snapRestore: snapRestore, snapClear: snapClear, storageInfo: storageInfo, appName: appName, saveNow: saveNow, memoryOnly: function () { return memoryOnly; }, byTime: byTime,
@@ -985,7 +1023,8 @@
     booted = true;
     applyTheme(); paintBrand(); snapshot(); lastDay = today(); writeHb();
     var nav = $('#nav');
-    if (/^نَ?سَ?ق$/.test(S.settings.name || '')) { S.settings.name = _t('c.0043'); save(); paintBrand(); }   /* the old default name */
+    /* an empty name means "use the app name of the current language"; older data stored the default of that day */
+    if (/^(نَ?سَ?ق|دفتري|Daftari)$/.test(S.settings.name || '')) { S.settings.name = ''; save(); paintBrand(); }
     var gs = gstate();
     nav.append(navLink('today'));
     GROUPS.forEach(function (g) {
@@ -998,8 +1037,8 @@
     document.body.append(h('div', { id: 'scrim', class: 'scrim', hidden: true, onclick: function () { setNav(false); } }));
     $('#side').addEventListener('click', function (e) { if (e.target.closest('a[href^="#"]')) setNav(false); });   /* also when it is the page you are already on */
     var cur = $('#nav a[data-v="' + current + '"]'), cg = cur && cur.closest('details'); if (cg) cg.open = true;
-    $('#add').addEventListener('click', function () { quickAdd(); });
-    $('#fab').addEventListener('click', function () { quickAdd(); });
+    $('#add').addEventListener('click', function () { capture(); });
+    $('#fab').addEventListener('click', function () { capture(); });
     $('#menu').addEventListener('click', function () { setNav(!$('#side').classList.contains('open')); });
     $('#pomo-pill').addEventListener('click', function () { OS.go('pomodoro'); });
     $('#yearchip').addEventListener('click', function () { OS.go('today'); });
@@ -1020,10 +1059,10 @@
       if (e.isComposing || e.defaultPrevented) return;
       var t = e.target, typing = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable);
       var mod = e.ctrlKey || e.metaKey;
-      if (mod && e.code === 'KeyK') { e.preventDefault(); quickAdd(); return; }
+      if ((mod && e.code === 'KeyK') || (e.altKey && !mod && e.code === 'KeyN')) { e.preventDefault(); capture(); return; }
       if (typing || mod || e.altKey) return;
       if (e.code === 'Slash' && !e.shiftKey) { e.preventDefault(); $('#q').focus(); }
-      else if (e.code === 'KeyN' && !document.querySelector('dialog[open]')) { e.preventDefault(); quickAdd(); }
+      else if (e.code === 'KeyN' && !document.querySelector('dialog[open]')) { e.preventDefault(); capture(); }
     });
     window.addEventListener('hashchange', route);
     if (memoryOnly) toast(_t('c.0175'));

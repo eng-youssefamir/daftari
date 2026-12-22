@@ -191,6 +191,45 @@
   }
 
   /* ================= TODAY ================= */
+  /* ---- Today focus: the few things that matter first, with calm progress ---- */
+  var todayAll = false;
+  function focusTop(td, tasks, od) {
+    var open = od.concat(tasks.filter(function (t) { return !U.isDone(t, td); }));
+    var rank = function (t) { return (t.prio || 0) * 10 + (t.date && t.date < td ? 5 : 0); };
+    var top = open.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return rank(b.t) - rank(a.t) || a.i - b.i; }).slice(0, 3).map(function (x) { return x.t; });
+    var total = tasks.length, done = tasks.filter(function (t) { return U.isDone(t, td); }).length;
+    var body = h('div', { class: 'focus-top' });
+    if (!top.length) {
+      body.append(h('p', { class: 'muted', text: total ? _t('foc.allDone') : _t('foc.empty') }));
+      if (!total) body.append(btn(_t('foc.capture'), function () { U.capture(); }, 'primary'));
+    } else {
+      var list = h('div', { class: 'tlist' }); top.forEach(function (t) { list.append(taskRow(t, t.date && t.date < td ? t.date : td)); }); body.append(list);
+    }
+    if (total) body.append(h('div', { class: 'calm' }, bar(total ? done / total * 100 : 0), h('small', { class: 'muted', text: _t('foc.progress', { done: done, total: total }) })));
+    return card(_t('foc.title'), body, h('small', { class: 'muted', text: _t('foc.sub') }));
+  }
+  /* ---- a note line becomes a task (choose date and area) ---- */
+  function lineToTask(line) {
+    var title = line.replace(/^\s*(?:[-*\u2022]|\[[ xX]?\]|\d+[.)])\s*/, '').trim().slice(0, 140);
+    var areas = [['', _t('c.0144')]].concat(S().areas.map(function (a) { return [a.id, a.name]; }));
+    U.form(_t('nl.title'), [{ k: 'title', label: _t('c.0147'), full: true }, { k: 'date', label: _t('nl.date'), type: 'date' }, { k: 'areaId', label: _t('nl.area'), type: 'select', options: areas }],
+      { title: title, date: U.today(), areaId: '' }, function (o) {
+        if (!String(o.title || '').trim()) return false;
+        U.addTask({ title: o.title.trim(), date: o.date || '', areaId: o.areaId || '' }); save(); U.toast(_t('nl.created')); rerender();
+      });
+  }
+  function noteBody(n) {
+    var lines = String(n.text || '').split('\n');
+    if (n.kind === 'dump' || lines.filter(function (l) { return l.trim(); }).length < 2) return h('p', { text: n.text, dir: 'auto' });
+    var box = h('div', { class: 'nlines' });
+    lines.forEach(function (l) {
+      if (!l.trim()) { box.append(h('div', { class: 'nline gap' })); return; }
+      box.append(h('div', { class: 'nline' }, h('span', { text: l, dir: 'auto' }),
+        h('button', { class: 'mini nl-btn', type: 'button', title: _t('nl.title'), 'aria-label': _t('nl.title'), onclick: function () { lineToTask(l); } }, '+ ' + _t('nl.toTask'))));
+    });
+    return box;
+  }
+
   V.today = function (root) {
     var td = U.today(), hr = new Date().getHours();
     var greet = hr < 12 ? _t('v.0062') : _t('v.0063');
@@ -204,6 +243,7 @@
     (function () { var left = hd0.firstChild, inner = h('div', null); while (left.firstChild) inner.append(left.firstChild); left.classList.add('greet'); left.append(avatar(56), inner); })();
     root.append(hd0);
     var bb = backupBanner(); if (bb) root.append(bb);
+    root.append(focusTop(td, tasks, od));
     root.append(yearCard());
     root.append(h('div', { class: 'stats' },
       stat(_t('v.0068'), doneN + ' / ' + tasks.length, od.length ? _t('v.0070',{odCount:od.length}) : _t('v.0071'), tasks.length ? doneN / tasks.length * 100 : 0),
@@ -215,7 +255,8 @@
     var list = h('div', { class: 'tlist' });
     if (od.length) { list.append(h('h3', { class: 'gh bad', text: _t('v.0069') })); od.forEach(function (t) { list.append(taskRow(t, t.date)); }); list.append(h('h3', { class: 'gh', text: _t('v.0026') })); }
     if (!tasks.length) list.append(empty(_t('v.0078')));
-    tasks.forEach(function (t) { list.append(taskRow(t, td)); });
+    (todayAll ? tasks : tasks.slice(0, 6)).forEach(function (t) { list.append(taskRow(t, td)); });
+    if (tasks.length > 6) list.append(btn(todayAll ? _t('foc.showLess') : _t('foc.showAll', { n: tasks.length }), function () { todayAll = !todayAll; rerender(); }));
     left.append(soulCard(td));
     left.append(focusCard(td));
     left.append(card(_t('v.0068'), h('div', null, list, inlineAdd(_t('v.0079'), function (v) { U.addTask({ title: v, date: td }); rerender(); }))));
@@ -643,7 +684,7 @@
     items.forEach(function (n) {
       var c = h('article', { class: 'note ' + n.kind },
         n.title ? h('h3', { text: n.title, dir: 'auto' }) : null,
-        h('p', { text: n.text, dir: 'auto' }),
+        noteBody(n),
         h('div', { class: 'nfoot' }, h('small', { class: 'muted', text: OS.i18n.date(n.at) }),
           h('span', { class: 'nbtn' },
             n.kind === 'dump' ? h('button', { class: 'mini', type: 'button', onclick: function () { U.addTask({ title: n.text.slice(0, 140), date: U.today() }); S().notes.splice(S().notes.indexOf(n), 1); save(); U.toast(_t('v.0279')); rerender(); } }, _t('v.0280')) : null,
@@ -1055,8 +1096,8 @@
       i.addEventListener('change', function () { st[k] = U.clamp(Math.round(+i.value) || a, a, b); i.value = st[k]; save(); if (after) after(); });
       return h('label', { class: 'field' }, h('span', { text: label + (unit ? ' (' + unit + ')' : '') }), i);
     }
-    var nm = h('input', { type: 'text', value: st.name || '', dir: 'auto', maxlength: 24, 'aria-label': _t('v.0522') });
-    nm.addEventListener('change', function () { st.name = nm.value.trim() || _t('v.0523'); nm.value = st.name; save(); OS.paintBrand(); document.title = st.name; });
+    var nm = h('input', { type: 'text', value: st.name || '', dir: 'auto', maxlength: 24, placeholder: _t('app.name'), 'aria-label': _t('v.0522') });
+    nm.addEventListener('change', function () { st.name = nm.value.trim(); save(); OS.paintBrand(); document.title = OS.appName(); });
     root.append(card(_t('v.0129'), h('div', { class: 'fgrid' }, h('label', { class: 'field' }, h('span', { text: _t('v.0524') }), nm), h('p', { class: 'muted', text: _t('v.0525') }))));
     root.append(profileCard());
     if (OS.sync) root.append(OS.sync.card());

@@ -117,7 +117,7 @@
   function clip(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, n || 80); }
   function areaName(id) { var a = U.areaOf(id); return a ? a.name : ''; }
   function shares() { var c = cfg(); return !c || c.share !== false; }   /* titles of tasks / notes etc. are shared unless the person switches it off */
-  function appName() { return clip((S().settings && S().settings.name) || _t('a.0025'), 30); }
+  function appName() { return clip((S().settings && S().settings.name) || _t('app.name'), 30); }
   function context() {
     var st = S(), I = OS.ins, td = U.today(), cf = I.cfg(), ev = I.evaluate(U.addDays(td, -6), td), P = I.profile(14);
     var weekHits = function (hb) { var n = 0; for (var i = 0; i < 7; i++) if (hb.log && hb.log[U.addDays(td, -i)]) n++; return n; };

@@ -75,7 +75,9 @@
      ['data-i18n-title', function (el, v) { el.setAttribute('title', v); }], ['data-i18n-aria', function (el, v) { el.setAttribute('aria-label', v); }]
     ].forEach(function (p) { [].forEach.call(r.querySelectorAll('[' + p[0] + ']'), function (el) { p[1](el, t(el.getAttribute(p[0]))); }); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); }); else apply();
+  function title() { try { document.title = t('app.name'); } catch (e) { } }
+  title();                                     /* the tab title always carries the app name of the current language */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); title(); }); else { apply(); title(); }
 
   function setLang(code) {     /* '' or 'auto' = follow the browser again. The page reloads so every module rebuilds its texts. */
     try { if (!code || code === 'auto') localStorage.removeItem(KEY); else if (LANGS[code]) localStorage.setItem(KEY, code); } catch (e) { }
