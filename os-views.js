@@ -45,7 +45,8 @@
     if (t.date && ds && t.date !== ds && !U.isRep(t)) meta.append(h('span', { class: 'tag', text: U.nice(t.date) }));
     return h('div', { class: 'trow' + (done ? ' done' : ''), style: a ? { '--c': a.color } : {} },
       h('button', { class: 'cb' + (done ? ' on' : ''), type: 'button', 'aria-label': done ? _t('v.0006') : _t('v.0007'), onclick: function () { U.toggleTask(t, ds || t.date || U.today()); rerender(); } }, done ? '✓' : ''),
-      h('button', { class: 'tmain', type: 'button', onclick: function () { U.editTask(t); } }, h('span', { class: 'ttitle', text: t.title, dir: 'auto' }), meta));
+      h('button', { class: 'tmain', type: 'button', onclick: function () { U.editTask(t); } }, h('span', { class: 'ttitle', text: t.title, dir: 'auto' }), meta),
+      done ? null : h('button', { class: 'tplay', type: 'button', title: _t('tm.start'), 'aria-label': _t('tm.start'), onclick: function () { OS.pomo.focusTask(t.id); } }, '\u25B6'));
   }
   function barChart(data, opts) {
     opts = opts || {};
@@ -98,6 +99,7 @@
   /* ---------- year / week widgets ---------- */
   function weekStrip(compact) {
     var T = U.timeInfo(), mm = U.minutesByDay(), box = h('div', { class: 'wstrip' + (compact ? ' compact' : '') });
+    box.style.setProperty('--n', T.weeks); box.style.setProperty('--m', Math.ceil(T.weeks / 2)); box.style.setProperty('--q', Math.ceil(T.weeks / 4));
     for (var i = 1; i <= T.weeks; i++) {
       var st = U.addDays(U.isoMonday(T.weekYear, i), -2), m = 0;
       for (var d = 0; d < 7; d++) m += mm[U.addDays(st, d)] || 0;
@@ -206,7 +208,47 @@
       var list = h('div', { class: 'tlist' }); top.forEach(function (t) { list.append(taskRow(t, t.date && t.date < td ? t.date : td)); }); body.append(list);
     }
     if (total) body.append(h('div', { class: 'calm' }, bar(total ? done / total * 100 : 0), h('small', { class: 'muted', text: _t('foc.progress', { done: done, total: total }) })));
+    var qin = h('input', { class: 'foc-in', type: 'text', maxlength: 140, dir: 'auto', placeholder: _t('foc.add'), 'aria-label': _t('foc.add'), enterkeyhint: 'done' });
+    qin.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      var v = qin.value.trim(); if (!v) return;
+      e.preventDefault(); U.addTask({ title: v, date: td }); save(); U.toast(_t('foc.saved')); rerender();
+    });
+    body.append(h('div', { class: 'foc-add' }, qin));
     return card(_t('foc.title'), body, h('small', { class: 'muted', text: _t('foc.sub') }));
+  }
+  /* ---- Today's scratchpad: free text tied to the date; any line becomes a task ---- */
+  function scratchCard(td) {
+    var sc = S().scratch, ta = h('textarea', { class: 'scratch', rows: 5, dir: 'auto', maxlength: 20000, placeholder: _t('sc.ph'), 'aria-label': _t('sc.title') });
+    ta.value = sc[td] || '';
+    var lines = h('div', { class: 'nlines' });
+    function paintLines() {
+      lines.textContent = '';
+      String(ta.value || '').split('\n').forEach(function (l) {
+        if (!l.trim()) return;
+        lines.append(h('div', { class: 'nline' }, h('span', { text: l, dir: 'auto' }),
+          h('button', { class: 'mini nl-btn', type: 'button', title: _t('nl.title'), 'aria-label': _t('nl.title'), onclick: function () { lineToTask(l); } }, '+ ' + _t('nl.toTask'))));
+      });
+    }
+    var tm = 0;
+    function commit() { clearTimeout(tm); var v = ta.value; if ((sc[td] || '') === v) return; if (v.trim()) sc[td] = v; else delete sc[td]; save(); }
+    ta.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(commit, 600); });
+    ta.addEventListener('blur', function () { commit(); paintLines(); });
+    ta.addEventListener('focus', function () { lines.textContent = ''; });
+    paintLines();
+    return card(_t('sc.title'), h('div', null, ta, lines), h('small', { class: 'muted', text: _t('sc.sub') }));
+  }
+  /* ---- overdue tasks: one tap moves each to today or next week ---- */
+  function triageCard(td, od) {
+    var list = h('div', { class: 'triage' }), nextWeek = U.addDays(U.weekStart(td), 7);
+    function move(t, to) { if (U.isRep(t)) return; t.date = to; save(); U.toast(_t('tg.moved')); rerender(); }
+    od.filter(function (t) { return !U.isRep(t); }).slice(0, 8).forEach(function (t) {
+      list.append(h('div', { class: 'tg-row' }, h('span', { class: 'tg-t', text: t.title, dir: 'auto' }),
+        h('span', { class: 'tg-b' }, h('button', { class: 'mini', type: 'button', onclick: function () { move(t, td); } }, _t('tg.today')),
+          h('button', { class: 'mini', type: 'button', onclick: function () { move(t, nextWeek); } }, _t('tg.next')))));
+    });
+    if (!list.children.length) return h('span');
+    return card(_t('tg.title', { n: od.length }), list, h('small', { class: 'muted', text: _t('tg.sub') }));
   }
   /* ---- a note line becomes a task (choose date and area) ---- */
   function lineToTask(line) {
@@ -244,7 +286,7 @@
     root.append(hd0);
     var bb = backupBanner(); if (bb) root.append(bb);
     root.append(focusTop(td, tasks, od));
-    root.append(yearCard());
+    if (od.length) root.append(triageCard(td, od));
     root.append(h('div', { class: 'stats' },
       stat(_t('v.0068'), doneN + ' / ' + tasks.length, od.length ? _t('v.0070',{odCount:od.length}) : _t('v.0071'), tasks.length ? doneN / tasks.length * 100 : 0),
       stat(_t('v.0072'), hbDone + ' / ' + hb.length, null, hb.length ? hbDone / hb.length * 100 : 0),
@@ -277,6 +319,7 @@
     OS.tickHook = { el: pc, fn: function () { var c = U.$('#mini-clock'); if (c) c.textContent = OS.pomo.clock(OS.pomo.left()); } };
     right.append(card(_t('v.0086'), pc));
 
+    right.append(scratchCard(td));
     var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: _t('v.0089',{v:TOUCH ? '' : ' ' + _t('v.0088')}) });
     function dump() { var v = ta.value.trim(); if (!v) return; S().notes.unshift({ id: U.uid(), kind: 'dump', text: v, at: Date.now() }); save(); ta.value = ''; U.toast(_t('v.0090')); }
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dump(); } });
@@ -977,6 +1020,7 @@
     var ws = U.weekStart(arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) ? arg : U.today()), we = U.addDays(ws, 6), wn = U.weekNo(ws), cur = weekStats(ws), prev = weekStats(U.addDays(ws, -7));
     root.append(head(_t('v.0449'), _t('v.0451',{v:wn[1], v2:wn[0], nice:U.nice(ws), nice2:U.nice(we)}), [
       btn(PREV, function () { OS.go('review/' + U.addDays(ws, -7)); }, 'ic'), btn(_t('v.0031'), function () { OS.go('review'); }), btn(NEXT, function () { OS.go('review/' + U.addDays(ws, 7)); }, 'ic')]));
+    root.append(yearCard());
     root.append(h('div', { class: 'stats' },
       stat(_t('v.0452'), String(cur.done), delta(cur.done, prev.done)), stat(_t('v.0073'), U.fmtMin(cur.mins), delta(cur.mins, prev.mins)),
       stat(_t('v.0453'), cur.studyDays + ' / 7', _t('v.0455',{pom:cur.pom}), cur.studyDays / 7 * 100), stat(_t('v.0456'), cur.habit == null ? '-' : cur.habit.toFixed(0) + '%', null, cur.habit),
@@ -1207,10 +1251,7 @@
     root.append(card(_t('v.0593'), h('div', null,
       h('p', { text: _t('v.0594') }),
       h('p', { class: 'muted', text: _t('v.0596',{last:last}) }),
-      h('div', { class: 'row' }, btn(_t('v.0597'), function () {
-        var blob = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' }), a = h('a', { href: URL.createObjectURL(blob), download: 'life-os-' + U.today() + '.json' });
-        document.body.append(a); a.click(); a.remove(); st.lastBackup = Date.now(); save(); U.toast(_t('v.0598')); rerender();
-      }, 'primary'), btn(_t('v.0599'), function () { file.click(); }), btn(_t('v.0600'), function () {
+      h('div', { class: 'row' }, btn(_t('v.0597'), function () { OS.exportData('json'); rerender(); }, 'primary'), btn(_t('exp.md'), function () { OS.exportData('md'); rerender(); }), btn(_t('v.0599'), function () { file.click(); }), btn(_t('v.0600'), function () {
         var rows = [[_t('v.0329'), _t('v.0601'), _t('v.0602'), _t('v.0603'), _t('v.0604')]].concat(S().sessions.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).map(function (x) { var sk = U.byId(S().skills, x.skillId); return [x.date, sk ? sk.name : '', x.minutes, x.note || '', x.src || '']; }));
         var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
         var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'study-log-' + U.today() + '.csv' });
@@ -1269,7 +1310,7 @@
   var lastView = '';
   OS.on('rendered', function () {
     var v = location.hash;
-    var tb = document.getElementById('avbtn'), th = document.getElementById('theme');
+    var tb = document.getElementById('avbtn'), th = document.getElementById('add');
     if (th) { var nb = h('button', { id: 'avbtn', class: 'avbtn', type: 'button', 'aria-label': _t('v.0376'), title: _t('v.0376'), onclick: function () { OS.go('settings'); } }, OS.avatar(34)); if (tb) tb.replaceWith(nb); else th.after(nb); }
     var els = document.querySelectorAll('#view .stat strong, #view .g-t');
     /* animate numbers only when the page changes, not on every small edit */

@@ -4,7 +4,7 @@
    Everything else (data.js, posts/*, admin.html, the public pages, Supabase, AI providers, fonts) is never touched:
    the worker does not call respondWith for it, so the browser fetches it normally and you always see your latest live edits.
    To force every device to update: change CACHE_NAME below (and redeploy). */
-const CACHE_NAME = 'daftari-v5';
+const CACHE_NAME = 'daftari-v6';
 /* dictionaries are loaded by os-i18n.js with document.write, so they are not visible in os.html: list them here (add a code when you add os-lang-xx.js) */
 const LANGS = ['ar', 'en', 'es', 'fr', 'de', 'pt'];
 /* works from any folder (a project site such as /daftari/ or the domain root): every path is relative to where sw.js lives */

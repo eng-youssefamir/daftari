@@ -81,7 +81,7 @@
     var areas = [[_t('c.0025'), 1], [_t('c.0026'), 0], [_t('c.0027'), 2], [_t('c.0028'), 6], [_t('c.0029'), 7], [_t('c.0030'), 3], [_t('c.0031'), 5], [_t('c.0032'), 4]];
     var ar = areas.map(function (a, i) { return { id: 'a' + i, name: a[0], color: AREA_COLORS[a[1]], score: 5 }; });
     return {
-      v: SCHEMA_V, areas: ar, projects: [], tasks: [], habits: [], skills: [], sessions: [], notes: [], lists: [], wheelHistory: [], goals: [], events: [], reviews: {}, monthReviews: {}, mood: {}, focus: {},
+      v: SCHEMA_V, areas: ar, projects: [], tasks: [], habits: [], skills: [], sessions: [], notes: [], lists: [], wheelHistory: [], goals: [], events: [], reviews: {}, monthReviews: {}, mood: {}, focus: {}, scratch: {},
       purpose: { mission: '', values: [] }, profile: { name: '', avatar: '' },
       quotes: [_t('c.0033'), _t('c.0034'), _t('c.0035'), _t('c.0036'), _t('c.0037'), _t('c.0038'), _t('c.0039'), _t('c.0040'), _t('c.0041'), _t('c.0042')],
       pomo: { mode: 'work', running: false, endsAt: 0, left: 25 * 60, plan: 25 * 60, acc: 0, startAt: 0, skillId: '', taskId: '', label: '', cycle: 0, lost: 0, endedAt: 0 },
@@ -105,7 +105,7 @@
   }
   function vday(x) { return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(parse(x).getTime()) ? x : ''; }
   var ARR_KEYS = ['areas', 'projects', 'tasks', 'habits', 'skills', 'sessions', 'notes', 'lists', 'wheelHistory', 'goals', 'events', 'quotes'];
-  var OBJ_KEYS = ['reviews', 'monthReviews', 'mood', 'focus', 'purpose', 'profile'];
+  var OBJ_KEYS = ['reviews', 'monthReviews', 'mood', 'focus', 'scratch', 'purpose', 'profile'];
   var MIGRATIONS = {
     /* v1 -> v2: the old single "autoStart" option became autoBreak + autoFocus */
     1: function (d) { var st = d.settings; if (isObj(st) && st.autoBreak === undefined && st.autoStart) { st.autoBreak = true; st.autoFocus = true; } }
@@ -175,6 +175,7 @@
       if (!d.areas.length) d.areas = sd.areas;
       OBJ_KEYS.forEach(function (k) { if (!isObj(d[k])) { if (d[k] != null) rep.fixed++; d[k] = sd[k] !== undefined && isObj(sd[k]) ? JSON.parse(JSON.stringify(sd[k])) : {}; } });
       ['reviews', 'monthReviews', 'mood'].forEach(function (k) { Object.keys(d[k]).forEach(function (key) { if (!isObj(d[k][key])) { delete d[k][key]; rep.dropped++; } }); });
+      Object.keys(d.scratch).forEach(function (key) { if (typeof d.scratch[key] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key)) d.scratch[key] = d.scratch[key].slice(0, 20000); else { delete d.scratch[key]; rep.dropped++; } });
       Object.keys(d.focus).forEach(function (key) { if (Array.isArray(d.focus[key])) d.focus[key] = d.focus[key].filter(function (x) { return typeof x === 'string'; }); else { delete d.focus[key]; rep.dropped++; } });
       d.purpose.mission = str(d.purpose.mission); d.purpose.values = Array.isArray(d.purpose.values) ? d.purpose.values.filter(function (x) { return typeof x === 'string'; }) : [];
       d.profile.name = str(d.profile.name); d.profile.avatar = str(d.profile.avatar);
@@ -213,6 +214,36 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })); a.download = name;
     document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
+  /* instant local export (nothing leaves the device): the whole data as JSON, or a readable Markdown file */
+  function toMarkdown() {
+    var L = [], d = S, td = today(), nm = appName();
+    function esc(x) { return String(x == null ? '' : x).replace(/\r?\n/g, ' ').trim(); }
+    L.push('# ' + nm, '', '> ' + _t('exp.date', { date: td }), '');
+    var open = d.tasks.filter(function (t) { return t.status !== 'done'; }), done = d.tasks.filter(function (t) { return t.status === 'done'; });
+    L.push('## ' + _t('exp.tasks') + ' (' + open.length + ')', '');
+    open.forEach(function (t) { L.push('- [ ] ' + esc(t.title) + (t.date ? ' (' + t.date + ')' : '')); });
+    L.push('', '## ' + _t('exp.done') + ' (' + done.length + ')', '');
+    done.slice(0, 500).forEach(function (t) { L.push('- [x] ' + esc(t.title)); });
+    L.push('', '## ' + _t('exp.projects'), '');
+    d.projects.forEach(function (p) { L.push('- ' + esc(p.name)); });
+    L.push('', '## ' + _t('exp.habits'), '');
+    d.habits.forEach(function (x) { L.push('- ' + esc(x.name) + ' (' + Object.keys(x.log || {}).length + ')'); });
+    L.push('', '## ' + _t('exp.study'), '');
+    var by = {}; d.sessions.forEach(function (x) { by[x.date] = (by[x.date] || 0) + x.minutes; });
+    Object.keys(by).sort().forEach(function (k) { L.push('- ' + k + ': ' + by[k] + ' ' + _t('exp.min')); });
+    L.push('', '## ' + _t('exp.scratch'), '');
+    Object.keys(d.scratch || {}).sort().forEach(function (k) { if (String(d.scratch[k]).trim()) L.push('### ' + k, '', d.scratch[k], ''); });
+    L.push('', '## ' + _t('exp.notes'), '');
+    d.notes.forEach(function (n) { L.push('- ' + (n.title ? '**' + esc(n.title) + '** ' : '') + esc(n.text)); });
+    return L.join('\n') + '\n';
+  }
+  function exportData(kind) {
+    var st = S.settings;
+    if (kind === 'md') download('life-os-' + today() + '.md', toMarkdown(), 'text/markdown;charset=utf-8');
+    else download('life-os-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json');
+    st.lastBackup = Date.now(); save(); toast(_t('exp.done2'));
+  }
+  OS.exportData = exportData;
   /* removes every key this app owns in this browser (used when signing out on a shared device) */
   function wipeLocal() {
     try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('ya-os-') === 0) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* ignore */ }
@@ -249,7 +280,7 @@
     ['tasks', 'habits', 'sessions', 'notes', 'lists', 'goals', 'events'].forEach(byId);
     inc.wheelHistory.forEach(function (w) { var k = canon(w); if (!out.wheelHistory.some(function (x) { return canon(x) === k; })) { out.wheelHistory.push(w); count('wheelHistory'); } });
     inc.quotes.forEach(function (q) { if (out.quotes.indexOf(q) < 0) { out.quotes.push(q); count('quotes'); } });
-    ['reviews', 'monthReviews', 'mood', 'focus'].forEach(function (c) { Object.keys(inc[c]).forEach(function (k) { if (!out[c][k]) { out[c][k] = inc[c][k]; count(c); } }); });
+    ['reviews', 'monthReviews', 'mood', 'focus', 'scratch'].forEach(function (c) { Object.keys(inc[c]).forEach(function (k) { if (!out[c][k]) { out[c][k] = inc[c][k]; count(c); } }); });
     return { data: out, added: added };
   }
 
@@ -697,7 +728,7 @@
   }, 500);
   function clock(sec) { return sec >= 3600 ? Math.floor(sec / 3600) + ':' + p2(Math.floor(sec % 3600 / 60)) + ':' + p2(sec % 60) : p2(Math.floor(sec / 60)) + ':' + p2(sec % 60); }
   function paintYear() {
-    var T = timeInfo(), chip = $('#yearchip'), card = $('#yearcard');
+    var T = timeInfo(), chip = null, card = $('#yearcard');
     if (chip) chip.textContent = _t('c.0084',{week:T.week, pct:fnum(T.pct,0)});
     if (card) {
       card.textContent = '';
@@ -716,7 +747,14 @@
     }
     document.title = P.running ? clock(left) + ' · ' + MODE_NAME[P.mode] : appName();
   });
-  OS.pomo = { start: pomoStart, pause: pomoPause, set: pomoSet, left: pomoLeft, finishEarly: pomoFinishEarly, clock: clock, MODE_NAME: MODE_NAME, secs: modeSecs, plan: planSecs, adjust: pomoAdjust, resync: pomoResync, beep: beep };
+  /* start the work timer on one task: its minutes are logged (and added to the task) when the session ends */
+  function pomoFocusTask(taskId) {
+    var t = byId(S.tasks, taskId); if (!t) return;
+    if (P.running && P.taskId !== taskId) { toast(_t('tm.busy')); OS.go('pomodoro'); return; }
+    if (!P.running) { if (P.mode !== 'work') pomoSet('work'); P.taskId = taskId; P.label = t.title; if (t.skillId) P.skillId = t.skillId; pomoStart(); }
+    toast(_t('tm.started', { title: t.title }));
+  }
+  OS.pomo = { focusTask: pomoFocusTask, start: pomoStart, pause: pomoPause, set: pomoSet, left: pomoLeft, finishEarly: pomoFinishEarly, clock: clock, MODE_NAME: MODE_NAME, secs: modeSecs, plan: planSecs, adjust: pomoAdjust, resync: pomoResync, beep: beep };
 
   /* ---------- accent colour (user-chosen) ---------- */
   var ACCENTS = [[_t('c.0091'), '#0E8F86', '#34DBC0'], [_t('c.0092'), '#2563EB', '#7FB0FF'], [_t('c.0093'), '#D9650B', '#FFB066'], [_t('c.0094'), '#D6336C', '#FF8FB5'], [_t('c.0095'), '#16A34A', '#6EE7A0'], [_t('c.0096'), '#DC2626', '#FF8A80']];
@@ -798,18 +836,25 @@
   OS.render = render; OS.save = save; OS.go = function (v) { location.hash = '#' + v; };
   OS.on('data', function () { render(); });
 
-  function search(q) {
-    q = q.trim().toLowerCase();
-    var box = $('#results'); box.textContent = '';
-    if (!q) { box.hidden = true; return; }
+  /* one finder for the top search box and the command palette: [kind, title, open, task] */
+  function find(q) {
+    q = String(q || '').trim().toLowerCase();
     var out = [];
+    if (!q) return out;
     function m(s) { return s && s.toLowerCase().indexOf(q) > -1; }
-    S.tasks.forEach(function (t) { if (m(t.title) || m(t.notes)) out.push([_t('c.0132'), t.title, function () { editTask(t); }]); });
+    S.tasks.forEach(function (t) { if (m(t.title) || m(t.notes)) out.push([_t('c.0132'), t.title, function () { editTask(t); }, t]); });
     S.projects.forEach(function (p) { if (m(p.name)) out.push([_t('c.0048'), p.name, function () { OS.go('projects/' + p.id); }]); });
     S.notes.forEach(function (n) { if (m(n.text) || m(n.title)) out.push([n.kind === 'dump' ? _t('c.0133') : _t('c.0134'), (n.title || n.text).slice(0, 80), function () { OS.go('notes'); }]); });
     S.skills.forEach(function (s) { if (m(s.name)) out.push([_t('c.0049'), s.name, function () { OS.go('skills'); }]); });
     S.habits.forEach(function (x) { if (m(x.name)) out.push([_t('c.0051'), x.name, function () { OS.go('habits'); }]); });
     S.lists.forEach(function (l) { if (m(l.name)) out.push([_t('c.0052'), l.name, function () { OS.go('lists'); }]); });
+    return out;
+  }
+  OS.find = find;
+  function search(q) {
+    var box = $('#results'); box.textContent = '';
+    if (!String(q).trim()) { box.hidden = true; return; }
+    var out = find(q);
     if (!out.length) box.append(h('div', { class: 'res none', text: _t('c.0135') }));
     out.slice(0, 12).forEach(function (r) {
       box.append(h('button', { class: 'res', type: 'button', onclick: function () { box.hidden = true; $('#q').value = ''; r[2](); } }, h('em', { text: r[0] }), h('span', { text: r[1], dir: 'auto' })));
@@ -983,10 +1028,13 @@
   /* ---------- installable app: service worker, update notice, offline fonts ---------- */
   function showUpdate() {
     if (document.getElementById('updbar')) return;
-    document.body.append(h('button', { id: 'updbar', class: 'updbar', type: 'button', onclick: function () {
-      saveNow(); var w = OS.swReg && OS.swReg.waiting;
-      if (w) w.postMessage({ type: 'SKIP_WAITING' }); else location.reload();
-    } }, _t('c.0172')));
+    document.body.append(h('div', { id: 'updbar', class: 'updbar', role: 'status' },
+      h('span', { class: 'ub-t', text: _t('c.0172') }),
+      h('button', { class: 'ub-b', type: 'button', onclick: function () { exportData('json'); } }, _t('upd.backup')),
+      h('button', { class: 'ub-b go', type: 'button', onclick: function () {
+        saveNow(); var w = OS.swReg && OS.swReg.waiting;
+        if (w) w.postMessage({ type: 'SKIP_WAITING' }); else location.reload();
+      } }, _t('upd.now'))));
   }
   function assetVer(html) { var m = /os-core\.js\?v=([0-9A-Za-z._-]+)/.exec(html || ''); return m ? m[1] : ''; }
   function checkNewDeploy() {
@@ -1041,25 +1089,25 @@
     $('#fab').addEventListener('click', function () { capture(); });
     $('#menu').addEventListener('click', function () { setNav(!$('#side').classList.contains('open')); });
     $('#pomo-pill').addEventListener('click', function () { OS.go('pomodoro'); });
-    $('#yearchip').addEventListener('click', function () { OS.go('today'); });
     OS.focusMode = function (on) { document.body.classList.toggle('focus', on); };
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if ($('#side').classList.contains('open') && !document.querySelector('dialog[open]')) { setNav(false); var m = $('#menu'); if (m) m.focus(); return; }
       if (document.body.classList.contains('focus')) OS.focusMode(false);
     });
-    $('#theme').addEventListener('click', function () {
+    OS.toggleTheme = function () {
       var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) { /* ignore */ }
       applyTheme();
-    });
+    };
     $('#q').addEventListener('input', function (e) { search(e.target.value); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.search-wrap')) $('#results').hidden = true; });
     document.addEventListener('keydown', function (e) {
       if (e.isComposing || e.defaultPrevented) return;
       var t = e.target, typing = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable);
       var mod = e.ctrlKey || e.metaKey;
-      if ((mod && e.code === 'KeyK') || (e.altKey && !mod && e.code === 'KeyN')) { e.preventDefault(); capture(); return; }
+      if (mod && e.code === 'KeyK') { e.preventDefault(); if (OS.palette) OS.palette(); else capture(); return; }
+      if (e.altKey && !mod && e.code === 'KeyN') { e.preventDefault(); capture(); return; }
       if (typing || mod || e.altKey) return;
       if (e.code === 'Slash' && !e.shiftKey) { e.preventDefault(); $('#q').focus(); }
       else if (e.code === 'KeyN' && !document.querySelector('dialog[open]')) { e.preventDefault(); capture(); }
