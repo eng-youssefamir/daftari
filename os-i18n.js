@@ -75,7 +75,8 @@
      ['data-i18n-title', function (el, v) { el.setAttribute('title', v); }], ['data-i18n-aria', function (el, v) { el.setAttribute('aria-label', v); }]
     ].forEach(function (p) { [].forEach.call(r.querySelectorAll('[' + p[0] + ']'), function (el) { p[1](el, t(el.getAttribute(p[0]))); }); });
   }
-  function title() { try { document.title = t('app.name'); } catch (e) { } }
+  function title() { try { document.title = 'Daftari'; } catch (e) { } }
+  try { var de = document.documentElement; if (navigator.webdriver || sessionStorage.getItem('ya-splash') || /[?&]nosplash/.test(location.search)) de.classList.add('nosplash'); if (/[?&]splash\b/.test(location.search)) de.classList.remove('nosplash'); } catch (e) { }
   title();                                     /* the tab title always carries the app name of the current language */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); title(); }); else { apply(); title(); }
 

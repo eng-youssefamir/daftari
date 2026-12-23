@@ -603,7 +603,9 @@
   /* ---------- pomodoro engine ---------- */
   var P = S.pomo;
   function appName() { return (S.settings.name || _t('app.name')); }
-  OS.appName = appName;
+  /* the name shown outside the app (tab title, notifications): Daftari, or the name the user typed */
+  function outName() { return (S.settings.name || 'Daftari'); }
+  OS.appName = appName; OS.outName = outName; OS.parseQuick = parseQuick; OS.quickHint = quickHint;
   function paintBrand() { var b = $('.brand b'); if (b) b.textContent = appName(); }
   OS.paintBrand = paintBrand;
   var MODE_NAME = { work: _t('c.0068'), short: _t('c.0069'), long: _t('c.0070'), free: _t('c.0071') };
@@ -695,9 +697,9 @@
     try {
       if (!window.Notification || Notification.permission !== 'granted') return;
       var sw = navigator.serviceWorker;
-      if (sw && sw.controller) { sw.controller.postMessage({ type: 'notify', title: appName(), body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir }); return; }
-      if (OS.swReg && OS.swReg.showNotification) { OS.swReg.showNotification(appName(), { body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir, icon: 'icon-192.png' }); return; }
-      new Notification(appName(), { body: body });
+      if (sw && sw.controller) { sw.controller.postMessage({ type: 'notify', title: outName(), body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir }); return; }
+      if (OS.swReg && OS.swReg.showNotification) { OS.swReg.showNotification(outName(), { body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir, icon: 'icon-192.png' }); return; }
+      new Notification(outName(), { body: body });
     } catch (e) { /* ignore */ }
   }
   function pomoComplete() {
@@ -748,7 +750,7 @@
       pill.style.setProperty('--p', (P.running || P.left < pl ? pr * 100 : 0).toFixed(1) + '%');
       var pt = P.taskId ? byId(S.tasks, P.taskId) : null; if (!pill.dataset.t0) pill.dataset.t0 = pill.title; pill.title = pt && P.running ? pt.title : pill.dataset.t0;
     }
-    document.title = P.running ? clock(left) + ' · ' + MODE_NAME[P.mode] : appName();
+    document.title = P.running ? clock(left) + ' · ' + MODE_NAME[P.mode] : outName();
   });
   /* start the work timer on one task: its minutes are logged (and added to the task) when the session ends */
   function pomoFocusTask(taskId) {
@@ -867,6 +869,43 @@
 
   /* quick capture: one line, Enter saves. A task goes to Today (or the open project, or the Inbox); an idea goes to the ideas inbox. */
   var capKind = 'task';
+  /* quick add in plain words: "Call Sam tomorrow @17:30 !" -> title, date, time, priority (any of the six languages) */
+  function qnorm(x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u065F\u0670]/g, '').replace(/[\u0625\u0623\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647'); }
+  function qwords(key, extra) { return (String(_t(key)).split('|').concat(extra || [])).map(qnorm).filter(Boolean); }
+  function parseQuick(text) {
+    var out = { title: String(text || '').trim(), date: '', time: '', prio: 0, chips: [] };
+    var toks = out.title.split(/\s+/), keep = [], td = today(), I = OS.i18n;
+    var W0 = qwords('nl.today', ['today']), W1 = qwords('nl.tomorrow', ['tomorrow', 'tmrw']), wd = [];
+    for (var i = 0; i < 7; i++) wd.push([qnorm(I.DAYS[i] || ''), qnorm(I.DAYS_S[i] || ''), ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][i]]);
+    var rest = toks.filter(function (x) { return !/^(!{1,2}|@\d{1,2}(:\d{2})?(am|pm)?)$/i.test(x); }).length;
+    toks.forEach(function (tk) {
+      var n = qnorm(tk.replace(/[.,;:!?\u060C\u061B]+$/, '')), m;
+      if (/^!{1,2}$/.test(tk) && !out.prio) { out.prio = tk.length === 1 ? 1 : 2; return; }
+      if ((m = /^@(\d{1,2})(?::(\d{2}))?(am|pm)?$/i.exec(tk)) && !out.time) {
+        var hh = +m[1], mm = +(m[2] || 0), ap = (m[3] || '').toLowerCase();
+        if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0;
+        if (hh < 24 && mm < 60) { out.time = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; return; }
+      }
+      if (!out.date && rest > 1) {
+        if (W0.indexOf(n) > -1) { out.date = td; return; }
+        if (W1.indexOf(n) > -1) { out.date = addDays(td, 1); return; }
+        for (var d = 0; d < 7; d++) if (wd[d][0] === n || wd[d][1] === n || wd[d][2] === n) {
+          var cur = new Date(td + 'T00:00:00').getDay(), diff = (d - cur + 7) % 7 || 7; out.date = addDays(td, diff); return;
+        }
+      }
+      keep.push(tk);
+    });
+    if (keep.length) out.title = keep.join(' ');
+    if (out.date) out.chips.push(out.date === td ? String(_t('nl.today')).split('|')[0] : out.date === addDays(td, 1) ? String(_t('nl.tomorrow')).split('|')[0] : nice(out.date));
+    if (out.time) out.chips.push(out.time);
+    if (out.prio) out.chips.push(out.prio === 2 ? _t('v.0002') : _t('v.0003'));
+    return out;
+  }
+  /* shows what was understood while typing */
+  function quickHint(input, el) {
+    function up() { var p = parseQuick(String(input.value).split('\n')[0]); el.textContent = ''; p.chips.forEach(function (c) { el.append(h('span', { class: 'tag', text: c })); }); }
+    input.addEventListener('input', up); up();
+  }
   function capture(kind) {
     if (document.querySelector('dialog.cap[open]')) return;
     capKind = kind === 'dump' || kind === 'note' ? 'note' : 'task';   /* every capture starts as a task; Tab switches */
@@ -888,7 +927,7 @@
     function save() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       if (capKind === 'note') { S.notes.unshift({ id: uid(), kind: 'dump', text: v, at: Date.now() }); save_(); toast(_t('cap.savedNote')); }
-      else { var t = target(), lines = v.split('\n'); addTask({ title: lines[0].trim().slice(0, 200), notes: lines.slice(1).join('\n').trim(), date: t.date, projectId: t.projectId }); toast(_t('cap.savedTask')); }
+      else { var t = target(), lines = v.split('\n'), q = parseQuick(lines[0]); addTask({ title: q.title.slice(0, 200), notes: lines.slice(1).join('\n').trim(), date: q.date || t.date, time: q.time, prio: q.prio, projectId: t.projectId }); toast(_t('cap.savedTask')); }
       dlg.close(); render();
     }
     function save_() { OS.save(); }
@@ -897,7 +936,9 @@
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
       else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); flip(); }
     });
-    var foot = h('div', { class: 'dlg-foot cap-foot' }, h('small', { class: 'muted', text: _t('cap.hint') }),
+    var chips = h('small', { class: 'cap-chips' });
+    quickHint(ta, chips);
+    var foot = h('div', { class: 'dlg-foot cap-foot' }, chips,
       h('span', { class: 'cap-btns' }, h('button', { class: 'btn', type: 'button', onclick: function () { dlg.close(); quickAdd(capKind === 'note' ? 'dump' : 'task'); } }, _t('cap.more')), h('button', { class: 'btn primary', type: 'button', onclick: save }, _t('cap.save'))));
     var dlg = modal(_t('cap.title'), h('div', { class: 'cap-box' }, seg, ta, where, foot), [], { noFocus: true });
     dlg.classList.add('cap'); draw(); setTimeout(function () { ta.focus(); }, 20);
@@ -1072,7 +1113,7 @@
     if (booted) return;
     if (!OS.views || !OS.views.today || !OS.views.assistant || !OS.ins) { setTimeout(boot, 25); return; }
     booted = true;
-    applyTheme(); paintBrand(); snapshot(); lastDay = today(); writeHb();
+    applyTheme(); paintBrand(); document.title = outName(); snapshot(); lastDay = today(); writeHb();
     var nav = $('#nav');
     /* an empty name means "use the app name of the current language"; older data stored the default of that day */
     if (/^(نَ?سَ?ق|دفتري|Daftari)$/.test(S.settings.name || '')) { S.settings.name = ''; save(); paintBrand(); }
@@ -1092,7 +1133,6 @@
     $('#fab').addEventListener('click', function () { capture(); });
     $('#menu').addEventListener('click', function () { setNav(!$('#side').classList.contains('open')); });
     $('#pomo-pill').addEventListener('click', function () { OS.go('pomodoro'); });
-    OS.focusMode = function (on) { document.body.classList.toggle('focus', on); };
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if ($('#side').classList.contains('open') && !document.querySelector('dialog[open]')) { setNav(false); var m = $('#menu'); if (m) m.focus(); return; }

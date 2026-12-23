@@ -43,7 +43,7 @@
     if (t.est || t.spent) meta.append(h('span', { class: 'tag' + (t.est && t.spent > t.est ? ' hot' : ''), text: _t('v.0005',{spent:t.spent || 0, v:t.est ? '/' + t.est : ''}) }));
     if (proj) meta.append(h('span', { class: 'tag', text: proj.name }));
     if (t.date && ds && t.date !== ds && !U.isRep(t)) meta.append(h('span', { class: 'tag', text: U.nice(t.date) }));
-    return h('div', { class: 'trow' + (done ? ' done' : ''), style: a ? { '--c': a.color } : {} },
+    return h('div', { class: 'trow' + (done ? ' done' : ''), 'data-tid': t.id, 'data-ds': ds || t.date || '', style: a ? { '--c': a.color } : {} },
       h('button', { class: 'cb' + (done ? ' on' : ''), type: 'button', 'aria-label': done ? _t('v.0006') : _t('v.0007'), onclick: function () { U.toggleTask(t, ds || t.date || U.today()); rerender(); } }, done ? '✓' : ''),
       h('button', { class: 'tmain', type: 'button', onclick: function () { U.editTask(t); } }, h('span', { class: 'ttitle', text: t.title, dir: 'auto' }), meta),
       done ? null : h('button', { class: 'tplay', type: 'button', title: _t('tm.start'), 'aria-label': _t('tm.start'), onclick: function () { OS.pomo.focusTask(t.id); } }, '\u25B6'));
@@ -211,9 +211,10 @@
     qin.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || e.isComposing) return;
       var v = qin.value.trim(); if (!v) return;
-      e.preventDefault(); U.addTask({ title: v, date: td }); save(); U.toast(_t('foc.saved')); rerender();
+      e.preventDefault(); var q = OS.parseQuick(v); U.addTask({ title: q.title, date: q.date || td, time: q.time, prio: q.prio }); save(); U.toast(_t('foc.saved')); rerender();
     });
-    body.append(h('div', { class: 'foc-add' }, qin));
+    var qh = h('div', { class: 'foc-chips' }); OS.quickHint(qin, qh);
+    body.append(h('div', { class: 'foc-add' }, qin), qh);
     return card(_t('foc.title'), body, h('small', { class: 'muted', text: _t('foc.sub') }));
   }
   /* ---- Today's scratchpad: free text tied to the date; any line becomes a task ---- */
@@ -318,6 +319,26 @@
     return box;
   }
 
+  /* ---- three rings: tasks, habits and learning time for today ---- */
+  function ringsCard(td, tasksDone, tasksAll, habDone, habAll, mins, goal, pomos, od) {
+    var R = [[54, tasksAll ? tasksDone / tasksAll : 0, 'rg1'], [41, habAll ? habDone / habAll : 0, 'rg2'], [28, goal ? Math.min(1, mins / goal) : 0, 'rg3']];
+    var anim = !(OS.fx && !OS.fx.fresh()), g = svg('svg', { viewBox: '0 0 120 120', class: 'rings', role: 'img', 'aria-label': _t('rg.title') });
+    R.forEach(function (r) {
+      var C = 2 * Math.PI * r[0], off = C * (1 - Math.min(1, r[1]));
+      var fg = svg('circle', { cx: 60, cy: 60, r: r[0], class: 'rg-fg ' + r[2], 'stroke-dasharray': C.toFixed(1), 'stroke-dashoffset': (anim ? C : off).toFixed(1), transform: 'rotate(-90 60 60)' });
+      g.append(svg('circle', { cx: 60, cy: 60, r: r[0], class: 'rg-bg' }), fg);
+      if (anim) setTimeout(function () { fg.setAttribute('stroke-dashoffset', off.toFixed(1)); }, 60);
+    });
+    var avg = Math.round((R[0][1] + R[1][1] + R[2][1]) / 3 * 100);
+    var wrap = h('div', { class: 'rg-dial' }, g, h('div', { class: 'rg-c' }, h('b', { text: OS.i18n.num(avg) + '%' })));
+    function row(cls, label, val, sub) { return h('div', { class: 'rg-row' }, h('i', { class: 'rg-dot ' + cls }), h('div', null, h('span', { class: 'rg-l', text: label }), h('b', { class: 'rg-v', text: val }), sub ? h('small', { class: 'muted rg-s', text: sub }) : null)); }
+    var legend = h('div', { class: 'rg-leg' },
+      row('rg1', _t('v.0068'), tasksDone + ' / ' + tasksAll, od ? _t('v.0070', { odCount: od }) : _t('v.0071')),
+      row('rg2', _t('v.0072'), habDone + ' / ' + habAll),
+      row('rg3', _t('v.0073'), U.fmtMin(mins), _t('v.0075', { fmtMin: U.fmtMin(goal) })),
+      h('small', { class: 'muted rg-pomo', text: _t('v.0076') + ': ' + OS.i18n.num(pomos) }));
+    return h('div', { class: 'card rg-card' }, h('div', { class: 'rg-body' }, wrap, legend));
+  }
   V.today = function (root) {
     var td = U.today(), hr = new Date().getHours();
     var greet = hr < 12 ? _t('v.0062') : _t('v.0063');
@@ -333,11 +354,7 @@
     var bb = backupBanner(); if (bb) root.append(bb);
     root.append(focusTop(td, tasks, od));
     if (od.length) root.append(triageCard(td, od));
-    root.append(h('div', { class: 'stats' },
-      stat(_t('v.0068'), doneN + ' / ' + tasks.length, od.length ? _t('v.0070',{odCount:od.length}) : _t('v.0071'), tasks.length ? doneN / tasks.length * 100 : 0),
-      stat(_t('v.0072'), hbDone + ' / ' + hb.length, null, hb.length ? hbDone / hb.length * 100 : 0),
-      stat(_t('v.0073'), U.fmtMin(mins), _t('v.0075',{fmtMin:U.fmtMin(goal)}), mins / goal * 100),
-      stat(_t('v.0076'), String(pomos), _t('v.0077'))));
+    root.append(ringsCard(td, doneN, tasks.length, hbDone, hb.length, mins, goal, pomos, od.length));
 
     var left = h('div', { class: 'col' }), right = h('div', { class: 'col' });
     var list = h('div', { class: 'tlist' });
@@ -347,7 +364,7 @@
     if (tasks.length > 6) list.append(btn(todayAll ? _t('foc.showLess') : _t('foc.showAll', { n: tasks.length }), function () { todayAll = !todayAll; rerender(); }));
     left.append(soulCard(td));
     left.append(focusCard(td));
-    left.append(card(_t('v.0068'), h('div', null, list, inlineAdd(_t('v.0079'), function (v) { U.addTask({ title: v, date: td }); rerender(); }))));
+    left.append(card(_t('v.0068'), h('div', null, list, inlineAdd(_t('v.0079'), function (v) { var q = OS.parseQuick(v); U.addTask({ title: q.title, date: q.date || td, time: q.time, prio: q.prio }); rerender(); }))));
 
     var hl = h('div', { class: 'hlist' });
     if (!hb.length) hl.append(empty(_t('v.0080'), btn(_t('v.0081'), function () { OS.go('habits'); })));
@@ -367,7 +384,7 @@
 
     right.append(scratchCard(td));
     var rq = recallCard(); if (rq) right.append(rq);
-    var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: _t('v.0089',{v:TOUCH ? '' : ' ' + _t('v.0088')}) });
+    var ta = h('textarea', { rows: 2, dir: 'auto', placeholder: _t('v.0089',{v:''}) });
     function dump() { var v = ta.value.trim(); if (!v) return; S().notes.unshift({ id: U.uid(), kind: 'dump', text: v, at: Date.now() }); save(); ta.value = ''; U.toast(_t('v.0090')); }
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dump(); } });
     right.append(card(_t('v.0091'), h('div', null, ta, h('div', { class: 'row-end' }, btn(_t('v.0092'), dump)))));
@@ -629,7 +646,7 @@
     var every = Math.max(1, st.longEvery || 4), dots = h('div', { class: 'cyc' }); for (var i = 0; i < every; i++) dots.append(h('i', { class: i < (P.cycle % every) ? 'on' : '' }));
     var adj = h('div', { class: 'adj' }, free ? null : [['−5', -300], ['−1', -60], ['+1', 60], ['+5', 300], ['+15', 900]].map(function (a) { return h('button', { class: 'mini', type: 'button', title: _t('v.0197'), onclick: function () { PO.adjust(a[1]); } }, a[0]); }));
     var ctr = h('div', { class: 'pctrl' }, btn(P.running ? _t('v.0083') : (free ? (PO.left() > 0 ? _t('v.0198') : _t('v.0199')) : (PO.left() < PO.plan() ? _t('v.0198') : _t('v.0199'))), function () { if (P.running) PO.pause(); else PO.start(); }, 'primary big'),
-      btn(free ? _t('v.0200') : (P.mode === 'work' ? _t('v.0201') : _t('v.0202')), function () { PO.finishEarly(); }), btn(_t('v.0203'), function () { PO.set(P.mode); }), btn(_t('v.0204'), function () { OS.focusMode(true); U.toast(_t('v.0205')); }));
+      btn(free ? _t('v.0200') : (P.mode === 'work' ? _t('v.0201') : _t('v.0202')), function () { PO.finishEarly(); }), btn(_t('v.0203'), function () { PO.set(P.mode); }), btn(_t('v.0204'), function () { OS.zen(); }));
 
     /* every number is yours to set */
     function num(label, k, a, b, unit) {
@@ -747,7 +764,7 @@
   var nf = 'all', nq = '', ntag = '';
   V.notes = function (root) {
     root.append(head(_t('v.0264'), _t('v.0265'), [btn(_t('v.0266'), function () { editNote(); }, 'primary')]));
-    var ta = h('textarea', { rows: 3, dir: 'auto', placeholder: _t('v.0268',{v:TOUCH ? '' : ' ' + _t('v.0088')}) });
+    var ta = h('textarea', { rows: 3, dir: 'auto', placeholder: _t('v.0268',{v:''}) });
     function dump() {
       var lines = ta.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       if (!lines.length) return;
@@ -1199,7 +1216,7 @@
       return h('label', { class: 'field' }, h('span', { text: label + (unit ? ' (' + unit + ')' : '') }), i);
     }
     var nm = h('input', { type: 'text', value: st.name || '', dir: 'auto', maxlength: 24, placeholder: _t('app.name'), 'aria-label': _t('v.0522') });
-    nm.addEventListener('change', function () { st.name = nm.value.trim(); save(); OS.paintBrand(); document.title = OS.appName(); });
+    nm.addEventListener('change', function () { st.name = nm.value.trim(); save(); OS.paintBrand(); document.title = OS.outName(); });
     root.append(card(_t('v.0129'), h('div', { class: 'fgrid' }, h('label', { class: 'field' }, h('span', { text: _t('v.0524') }), nm), h('p', { class: 'muted', text: _t('v.0525') }))));
     root.append(profileCard());
     if (OS.sync) root.append(OS.sync.card());
@@ -1351,7 +1368,6 @@
       root.append(card(_t('v.0648'), box));
     })();
     root.append(card(_t('v.0263'), h('div', null, h('p', { class: 'muted', text: _t('v.0649') }), btn(_t('v.0229'), manageAreas))));
-    root.append(card(_t('v.0650'), h('ul', { class: 'keys' }, h('li', null, h('kbd', { text: 'N' }), ' ' + _t('v.0651') + ' ', h('kbd', { text: 'Ctrl+K' }), ' ' + _t('v.0652')), h('li', null, h('kbd', { text: '/' }), ' ' + _t('v.0653')), h('li', null, h('kbd', { text: 'Enter' }), ' ' + _t('v.0654')))));
     root.append(card(_t('v.0655'), h('div', null, h('p', { class: 'muted', text: _t('v.0656') }), btn(_t('v.0657'), function () { U.confirmBox(_t('v.0658'), function () { U.reset(U.seed()); location.reload(); }); }, 'danger'))));
   };
 })();

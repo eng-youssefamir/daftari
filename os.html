@@ -17,17 +17,33 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Cairo:wght@400..700&display=swap">
-<link rel="stylesheet" href="os.css?v=202612240000">
-<script src="os-i18n.js?v=202612240000"></script>
-<script src="os-ent.js?v=202612240000" defer></script>
-<script src="os-core.js?v=202612240000" defer></script>
-<script src="os-insights.js?v=202612240000" defer></script>
-<script src="os-views.js?v=202612240000" defer></script>
-<script src="os-palette.js?v=202612240000" defer></script>
-<script src="os-ai.js?v=202612240000" defer></script>
-<script src="os-sync.js?v=202612240000" defer></script>
+<link rel="stylesheet" href="os.css?v=202612250000">
+<script src="os-i18n.js?v=202612250000"></script>
+<script src="os-ent.js?v=202612250000" defer></script>
+<script src="os-core.js?v=202612250000" defer></script>
+<script src="os-insights.js?v=202612250000" defer></script>
+<script src="os-views.js?v=202612250000" defer></script>
+<script src="os-palette.js?v=202612250000" defer></script>
+<script src="os-fx.js?v=202612250000" defer></script>
+<script src="os-ai.js?v=202612250000" defer></script>
+<script src="os-sync.js?v=202612250000" defer></script>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-glow"></div><div class="sp-glow g2"></div>
+  <div class="sp-stage">
+    <svg class="sp-mark" viewBox="0 0 120 120" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect class="sp-book" x="22" y="12" width="76" height="96" rx="16" pathLength="100"/>
+      <path class="sp-spine" d="M42 12v96" pathLength="100"/>
+      <path class="sp-l l1" d="M56 40h28" pathLength="100"/><path class="sp-l l2" d="M56 54h20" pathLength="100"/>
+      <path class="sp-check" d="M54 78l11 11 21-24" pathLength="100"/>
+    </svg>
+    <div class="sp-word" data-i18n="app.name">Daftari</div>
+    <div class="sp-sub">DAFTARI</div>
+    <div class="sp-tag" data-i18n="splash.tag"></div>
+  </div>
+  <div class="sp-bar"><i></i></div>
+</div>
 <a class="skip" href="#view" data-i18n="h.skip">Skip to content</a>
 <div class="shell">
   <aside id="side" class="side" data-i18n-aria="h.menu" aria-label="Menu">
@@ -41,7 +57,7 @@
       <button id="menu" class="ic menu" type="button" data-i18n-aria="h.menu" aria-label="Menu" aria-controls="side" aria-expanded="false">☰</button>
       <strong id="crumb" class="crumb"></strong>
       <div class="search-wrap">
-        <input id="q" type="search" placeholder="Search ( / )" data-i18n-ph="h.search" dir="auto" autocomplete="off" aria-label="Search" data-i18n-aria="h.searchLabel">
+        <input id="q" type="search" placeholder="Search" data-i18n-ph="h.search" dir="auto" autocomplete="off" aria-label="Search" data-i18n-aria="h.searchLabel">
         <div id="results" class="results" hidden></div>
       </div>
       <button id="pomo-pill" class="pill" type="button" title="Pomodoro" data-i18n-title="h.pomo">25:00</button>

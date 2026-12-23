@@ -14,7 +14,7 @@
       { k: 'cmd.exportMd', run: function () { OS.exportData('md'); }, kw: 'export backup markdown' },
       { k: 'cmd.snap', run: function () { U.toast(U.snapNow() ? _t('snap.done') : _t('snap.fail')); }, kw: 'snapshot backup restore' },
       { k: 'cmd.pause', run: function () { OS.pomo.pause(); }, kw: 'pause stop timer' },
-      { k: 'cmd.focusMode', run: function () { OS.focusMode(!document.body.classList.contains('focus')); }, kw: 'focus mode zen' },
+      { k: 'cmd.focusMode', run: function () { OS.zen(); }, kw: 'focus mode zen' },
       { k: 'cmd.newNote', run: function () { U.capture('note'); }, kw: 'note write' }
     ].map(function (x) { return { kind: _t('cmd.kind'), title: _t(x.k), kw: x.kw, run: x.run }; });
     Object.keys(OS.i18n.langs).forEach(function (code) {
@@ -45,6 +45,7 @@
     items.forEach(function (it, i) {
       var b = h('button', { class: 'cmd-row' + (i === sel ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(i === sel), onclick: function () { choose(i); } },
         h('em', { text: it.kind }), h('span', { text: it.title, dir: 'auto' }));
+      if (it.task) b.append(h('i', { class: 'cmd-play', role: 'button', title: _t('tm.start'), 'aria-label': _t('tm.start'), onclick: function (e) { e.stopPropagation(); choose(i, true); } }, '\u25B6'));
       b.addEventListener('mousemove', function () { if (sel !== i) { sel = i; mark(); } });
       list.append(b);
     });
@@ -70,7 +71,7 @@
     input = h('input', { class: 'cmd-in', type: 'text', dir: 'auto', autocomplete: 'off', spellcheck: 'false', placeholder: _t('cmd.ph'), 'aria-label': _t('cmd.ph'), role: 'combobox', 'aria-expanded': 'true' });
     list = h('div', { class: 'cmd-list', role: 'listbox' });
     root = h('div', { class: 'cmd', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('cmd.title') },
-      h('div', { class: 'cmd-box' }, input, list, h('small', { class: 'cmd-hint muted', text: _t('cmd.hint') })));
+      h('div', { class: 'cmd-box' }, input, list));
     root.addEventListener('mousedown', function (e) { if (e.target === root) close(); });
     input.addEventListener('input', function () { items = build(input.value); sel = 0; paint(); });
     input.addEventListener('keydown', function (e) {
