@@ -87,24 +87,4 @@
   }
   OS.palette = open;
 
-  /* phone action bar: Today, search, add, timer. It steps aside while the keyboard is open. */
-  function bar() {
-    if (document.getElementById('mbar')) return;
-    function b(id, icon, label, fn) { return h('button', { class: 'mb-i', id: id, type: 'button', 'aria-label': label, onclick: fn }, h('i', { text: icon, 'aria-hidden': 'true' }), h('span', { text: label })); }
-    var el = h('nav', { id: 'mbar', class: 'mbar', 'aria-label': _t('mb.label') },
-      b('mb-today', '\u25C9', _t('c.0097'), function () { OS.go('today'); }),
-      b('mb-find', '\u2315', _t('mb.find'), function () { open(); }),
-      b('mb-add', '+', _t('h.add'), function () { U.capture(); }),
-      b('mb-timer', '\u25D4', _t('c.0104'), function () { OS.go('pomodoro'); }));
-    document.body.append(el);
-    function kbd() {
-      var a = document.activeElement, typing = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-      var vv = window.visualViewport, shrunk = vv && vv.height < window.innerHeight * 0.78;
-      document.body.classList.toggle('kbd', typing && (shrunk || true));
-    }
-    document.addEventListener('focusin', kbd); document.addEventListener('focusout', function () { setTimeout(kbd, 60); });
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', kbd);
-    OS.on('tick', function () { var t = document.getElementById('mb-timer'); if (t) t.classList.toggle('run', !!OS.S.pomo.running); });
-  }
-  OS.on('rendered', bar);
 })();

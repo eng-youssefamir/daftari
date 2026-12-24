@@ -337,7 +337,39 @@
       row('rg2', _t('v.0072'), habDone + ' / ' + habAll),
       row('rg3', _t('v.0073'), U.fmtMin(mins), _t('v.0075', { fmtMin: U.fmtMin(goal) })),
       h('small', { class: 'muted rg-pomo', text: _t('v.0076') + ': ' + OS.i18n.num(pomos) }));
-    return h('div', { class: 'card rg-card' }, h('div', { class: 'rg-body' }, wrap, legend));
+    var mm = U.minutesByDay(), days = [], mx = Math.max(goal || 1, 1);
+    for (var i = 6; i >= 0; i--) { var d = U.addDays(td, -i); days.push([d, mm[d] || 0]); days.forEach(function (x) { mx = Math.max(mx, x[1]); }); }
+    var wk = h('div', { class: 'rg-week', role: 'img', 'aria-label': _t('rg.week') }, h('small', { class: 'muted', text: _t('rg.week') }), h('div', { class: 'rg-bars' }));
+    days.forEach(function (x, i) {
+      var dow = new Date(x[0] + 'T00:00:00').getDay();
+      wk.lastChild.append(h('div', { class: 'rg-b' + (x[0] === td ? ' cur' : '') }, h('i', { style: { '--h': Math.max(4, Math.round(x[1] / mx * 100)) + '%', '--i': i }, title: U.fmtMin(x[1]) }), h('span', { text: (OS.i18n.DAYS_S[dow] || '').slice(0, 3) })));
+    });
+    return h('div', { class: 'card rg-card' }, h('div', { class: 'rg-body' }, wrap, legend, wk));
+  }
+  function activityDays() {
+    var A = {}, D = S();
+    function m(d) { if (d) A[String(d).slice(0, 10)] = 1; }
+    D.tasks.forEach(function (t) { if (t.doneAt) m(typeof t.doneAt === 'number' ? new Date(t.doneAt).toISOString().slice(0, 10) : t.doneAt); (t.doneDates || []).forEach(m); });
+    D.habits.forEach(function (x) { Object.keys(x.log || {}).forEach(m); });
+    D.sessions.forEach(function (x) { m(x.date); });
+    (D.notes || []).forEach(function (n) { if (n.at) m(new Date(n.at).toISOString().slice(0, 10)); });
+    Object.keys(D.scratch || {}).forEach(function (k) { if (D.scratch[k]) m(k); });
+    return A;
+  }
+  function streakCard(td) {
+    var A = activityDays(), cur = 0, best = 0, run = 0, i, d, all = Object.keys(A).sort();
+    d = A[td] ? td : U.addDays(td, -1);
+    while (A[d]) { cur++; d = U.addDays(d, -1); }
+    all.forEach(function (k, j) { run = (j && U.addDays(all[j - 1], 1) === k) ? run + 1 : 1; if (run > best) best = run; });
+    var cells = h('div', { class: 'sk-grid', role: 'img', 'aria-label': _t('sk.last28') });
+    for (i = 27; i >= 0; i--) { d = U.addDays(td, -i); cells.append(h('i', { class: (A[d] ? 'on ' : '') + (d === td ? 'cur' : ''), style: { '--i': 27 - i }, title: U.nice(d) })); }
+    var act28 = 0; for (i = 0; i < 28; i++) if (A[U.addDays(td, -i)]) act28++;
+    var msg = A[td] ? (cur >= 7 ? _t('sk.m7') : _t('sk.mDone')) : (cur > 0 ? _t('sk.mKeep', { n: OS.i18n.num(cur) }) : _t('sk.mStart'));
+    var flame = h('div', { class: 'sk-flame' + (cur > 0 ? ' lit' : ''), 'aria-hidden': 'true' }, h('b', { text: OS.i18n.num(cur) }), h('small', { text: _t('sk.days') }));
+    return h('div', { class: 'card sk-card' }, flame,
+      h('div', { class: 'sk-mid' }, h('h3', { text: _t('sk.title') }), h('p', { class: 'sk-msg', text: msg }), h('small', { class: 'muted', text: _t('sk.best', { n: OS.i18n.num(best) }) + ' \u00B7 ' + _t('sk.act', { n: OS.i18n.num(act28) }) })),
+      cells,
+      A[td] ? null : btn(_t('sk.write'), function () { var el = document.querySelector('.scratch textarea, .scr textarea, textarea'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } else U.capture(); }, 'primary'));
   }
   V.today = function (root) {
     var td = U.today(), hr = new Date().getHours();
@@ -348,13 +380,14 @@
     var hb = S().habits, hbDone = hb.filter(function (x) { return x.log[td]; }).length;
     var pomos = S().sessions.filter(function (x) { return x.date === td && x.src === 'pomodoro'; }).length;
     var pf = S().profile || {};
-    var hd0 = head(greet + (pf.name ? ' ' + _t('v.0065',{name:pf.name}) : ''), U.nice(td), [btn(_t('v.0066'), function () { U.quickAdd('task'); }, 'primary'), btn(_t('v.0067'), function () { U.openStudy(); })]);
+    var hd0 = head(greet + (pf.name ? ' ' + _t('v.0065',{name:pf.name}) : ''), U.nice(td), [btn(_t('v.0067'), function () { U.openStudy(); }, 'primary')]);
     (function () { var left = hd0.firstChild, inner = h('div', null); while (left.firstChild) inner.append(left.firstChild); left.classList.add('greet'); left.append(avatar(56), inner); })();
     root.append(hd0);
     var bb = backupBanner(); if (bb) root.append(bb);
     root.append(focusTop(td, tasks, od));
     if (od.length) root.append(triageCard(td, od));
     root.append(ringsCard(td, doneN, tasks.length, hbDone, hb.length, mins, goal, pomos, od.length));
+    root.append(streakCard(td));
 
     var left = h('div', { class: 'col' }), right = h('div', { class: 'col' });
     var list = h('div', { class: 'tlist' });
@@ -565,9 +598,9 @@
   function weekHits(x) { var n = 0, ws = U.weekStart(U.today()); for (var i = 0; i < 7; i++) if (x.log[U.addDays(ws, i)]) n++; return n; }
   function editHabit(x) {
     var isNew = !x; x = x || { name: '', areaId: '', target: 7 };
-    U.form(isNew ? _t('v.0143') : _t('v.0144'), [{ k: 'name', label: _t('v.0145'), full: true }, { k: 'areaId', label: _t('v.0131'), type: 'select', options: U.areaOptions() }, { k: 'target', label: _t('v.0146'), type: 'number', min: 1, max: 7, def: 7 }], x, function (o) {
+    U.form(isNew ? _t('v.0143') : _t('v.0144'), [{ k: 'name', label: _t('v.0145'), full: true }, { k: 'areaId', label: _t('v.0131'), type: 'select', options: U.areaOptions() }, { k: 'target', label: _t('v.0146'), type: 'number', min: 1, max: 7, def: 7 }, { k: 'remindAt', label: _t('rm.habitAt'), type: 'time' }], x, function (o) {
       if (!o.name) return false;
-      if (isNew) S().habits.push({ id: U.uid(), name: o.name, areaId: o.areaId, target: U.clamp(+o.target || 7, 1, 7), log: {} }); else Object.assign(x, o, { target: U.clamp(+o.target || 7, 1, 7) });
+      if (isNew) S().habits.push({ id: U.uid(), name: o.name, areaId: o.areaId, remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7), log: {} }); else Object.assign(x, o, { remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7) });
       save(); rerender();
     }, isNew ? null : function () { S().habits.splice(S().habits.indexOf(x), 1); save(); });
   }
@@ -902,9 +935,10 @@
   }
   function editEvent(e) {
     var isNew = !e; e = e || { title: '', date: '' };
-    U.form(isNew ? _t('v.0326') : _t('v.0327'), [{ k: 'title', label: _t('v.0328'), full: true }, { k: 'date', label: _t('v.0329'), type: 'date' }], e, function (o) {
+    U.form(isNew ? _t('v.0326') : _t('v.0327'), [{ k: 'title', label: _t('v.0328'), full: true }, { k: 'date', label: _t('v.0329'), type: 'date' }, { k: 'time', label: _t('c.0149'), type: 'time' }, { k: 'remind', label: _t('rm.field'), type: 'select', options: U.remindOptions(), def: '-1' }], e, function (o) {
+      var rem = (o.remind === '' || o.remind == null || isNaN(+o.remind)) ? -1 : +o.remind;
       if (!o.title || !o.date) { U.toast(_t('v.0330')); return false; }
-      if (isNew) S().events.push({ id: U.uid(), title: o.title, date: o.date }); else Object.assign(e, o);
+      if (isNew) S().events.push({ id: U.uid(), title: o.title, date: o.date, time: o.time || '', remind: rem }); else Object.assign(e, o, { time: o.time || '', remind: rem });
       save(); rerender();
     }, isNew ? null : function () { S().events.splice(S().events.indexOf(e), 1); save(); });
   }
@@ -1368,6 +1402,7 @@
       root.append(card(_t('v.0648'), box));
     })();
     root.append(card(_t('v.0263'), h('div', null, h('p', { class: 'muted', text: _t('v.0649') }), btn(_t('v.0229'), manageAreas))));
+    if (OS.remind) root.append(OS.remind.card());
     root.append(card(_t('v.0655'), h('div', null, h('p', { class: 'muted', text: _t('v.0656') }), btn(_t('v.0657'), function () { U.confirmBox(_t('v.0658'), function () { U.reset(U.seed()); location.reload(); }); }, 'danger'))));
   };
 })();

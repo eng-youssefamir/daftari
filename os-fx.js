@@ -133,4 +133,17 @@
   doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && zen) { e.preventDefault(); zenClose(); } });
   OS.zen = function (on) { if (on === false) zenClose(); else zenOpen(); };
   OS.focusMode = function (on) { if (on) zenOpen(); else zenClose(); };
+  /* phase 12: page accent, card spotlight, button ripple */
+  function pageAttr() { doc.body.dataset.page = (location.hash || '#today').slice(1).split('/')[0]; }
+  OS.on('rendered', pageAttr); pageAttr();
+  doc.addEventListener('pointermove', function (e) {
+    var c = e.target.closest && e.target.closest('.card'); if (!c) return;
+    var r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }, { passive: true });
+  doc.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest && e.target.closest('.btn'); if (!b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2, i = doc.createElement('i');
+    i.className = 'rip'; i.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (e.clientX - r.left - d / 2) + 'px;top:' + (e.clientY - r.top - d / 2) + 'px';
+    b.append(i); setTimeout(function () { i.remove(); }, 650);
+  }, { passive: true });
 })();

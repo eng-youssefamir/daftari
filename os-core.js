@@ -85,7 +85,7 @@
       purpose: { mission: '', values: [] }, profile: { name: '', avatar: '' },
       quotes: [_t('c.0033'), _t('c.0034'), _t('c.0035'), _t('c.0036'), _t('c.0037'), _t('c.0038'), _t('c.0039'), _t('c.0040'), _t('c.0041'), _t('c.0042')],
       pomo: { mode: 'work', running: false, endsAt: 0, left: 25 * 60, plan: 25 * 60, acc: 0, startAt: 0, skillId: '', taskId: '', label: '', cycle: 0, lost: 0, endedAt: 0 },
-      settings: { name: '', work: 25, short: 5, long: 15, longEvery: 4, autoBreak: false, autoFocus: false, sound: true, vol: 70, dailyGoal: 120, weeklyGoal: 600, weekStart: DEF_WS, accent: '', lastBackup: 0,
+      settings: { name: '', work: 25, short: 5, long: 15, longEvery: 4, autoBreak: false, autoFocus: false, sound: true, vol: 70, dailyGoal: 120, weeklyGoal: 600, weekStart: DEF_WS, accent: '', lastBackup: 0, rmOn: true, rmTask: 15, rmEvent: 30, rmHabit: '', rmDaily: '', rmEvening: '',
         columns: [['todo', _t('c.0044')], ['doing', _t('c.0045')], ['done', _t('c.0046')]] },
       created: Date.now()
     };
@@ -116,11 +116,11 @@
     skills: function (x) { x.name = str(x.name) || _t('c.0049'); x.areaId = str(x.areaId); x.target = num(x.target, 0, 0); x.level = num(x.level, 0, 0); return x; },
     tasks: function (x) {
       x.title = str(x.title) || _t('c.0050'); x.date = vday(x.date); x.time = str(x.time); x.repeat = str(x.repeat, 'none') || 'none'; x.status = str(x.status, 'todo') || 'todo';
-      x.prio = num(x.prio, 0, 0, 2); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0);
+      x.prio = num(x.prio, 0, 0, 2); x.remind = num(x.remind, -1, -2, 43200); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0);
       if (x.doneDates !== undefined) x.doneDates = Array.isArray(x.doneDates) ? x.doneDates.filter(function (v) { return typeof v === 'string'; }) : [];
       return x;
     },
-    habits: function (x) { x.name = str(x.name) || _t('c.0051'); x.areaId = str(x.areaId); x.target = num(x.target, 7, 1, 7); if (!isObj(x.log)) x.log = {}; return x; },
+    habits: function (x) { x.name = str(x.name) || _t('c.0051'); x.remindAt = /^\d{2}:\d{2}$/.test(str(x.remindAt)) ? x.remindAt : ''; x.areaId = str(x.areaId); x.target = num(x.target, 7, 1, 7); if (!isObj(x.log)) x.log = {}; return x; },
     sessions: function (x) {
       x.date = vday(x.date); x.minutes = num(x.minutes, -1, 0, 1440); if (!x.date || x.minutes < 0) return null;
       x.skillId = str(x.skillId); x.taskId = str(x.taskId); x.note = str(x.note); x.src = str(x.src); x.at = num(x.at, 0, 0); return x;
@@ -135,7 +135,7 @@
       x.title = str(x.title) || _t('c.0053'); x.type = str(x.type, 'manual') || 'manual'; x.areaId = str(x.areaId); x.deadline = vday(x.deadline); x.progress = num(x.progress, 0, 0, 100);
       x.targetHours = num(x.targetHours, 50, 0); x.skillId = str(x.skillId); x.projectId = str(x.projectId); return x;
     },
-    events: function (x) { x.title = str(x.title) || _t('c.0054'); x.date = vday(x.date); return x.date ? x : null; }
+    events: function (x) { x.title = str(x.title) || _t('c.0054'); x.time = /^\d{2}:\d{2}$/.test(str(x.time)) ? x.time : ''; x.remind = num(x.remind, -1, -2, 43200); x.date = vday(x.date); return x.date ? x : null; }
   };
   function fixList(list, name, rep) {
     var seen = {}, out = [];
@@ -605,7 +605,7 @@
   function appName() { return (S.settings.name || _t('app.name')); }
   /* the name shown outside the app (tab title, notifications): Daftari, or the name the user typed */
   function outName() { return (S.settings.name || 'Daftari'); }
-  OS.appName = appName; OS.outName = outName; OS.parseQuick = parseQuick; OS.quickHint = quickHint;
+  OS.appName = appName; OS.outName = outName; OS.parseQuick = parseQuick; OS.notifyTo = notifyTo; OS.quickHint = quickHint;
   function paintBrand() { var b = $('.brand b'); if (b) b.textContent = appName(); }
   OS.paintBrand = paintBrand;
   var MODE_NAME = { work: _t('c.0068'), short: _t('c.0069'), long: _t('c.0070'), free: _t('c.0071') };
@@ -693,13 +693,14 @@
   }
   function catchUp() { guard(); if (due()) pomoComplete(); }
   /* shown by the service worker (the only way on Chrome for Android); falls back to a page notification */
-  function notify(body) {
+  function notify(body) { notifyTo(outName(), body, 'daftari-pomo'); }
+  function notifyTo(title, body, tag) {
     try {
       if (!window.Notification || Notification.permission !== 'granted') return;
       var sw = navigator.serviceWorker;
-      if (sw && sw.controller) { sw.controller.postMessage({ type: 'notify', title: outName(), body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir }); return; }
-      if (OS.swReg && OS.swReg.showNotification) { OS.swReg.showNotification(outName(), { body: body, tag: 'daftari-pomo', lang: OS.i18n.lang, dir: OS.i18n.dir, icon: 'icon-192.png' }); return; }
-      new Notification(outName(), { body: body });
+      if (sw && sw.controller) { sw.controller.postMessage({ type: 'notify', title: title, body: body, tag: tag, lang: OS.i18n.lang, dir: OS.i18n.dir }); return; }
+      if (OS.swReg && OS.swReg.showNotification) { OS.swReg.showNotification(title, { body: body, tag: tag, lang: OS.i18n.lang, dir: OS.i18n.dir, icon: 'icon-192.png' }); return; }
+      new Notification(title, { body: body });
     } catch (e) { /* ignore */ }
   }
   function pomoComplete() {
@@ -973,11 +974,19 @@
   function areaOptions(blank) { return [['', blank || _t('c.0144')]].concat(S.areas.map(function (a) { return [a.id, a.name]; })); }
   function projectOptions() { return [['', _t('c.0145')]].concat(S.projects.map(function (p) { return [p.id, p.name]; })); }
   function skillOptions() { return [['', _t('c.0146')]].concat(S.skills.map(function (s) { return [s.id, s.name]; })); }
+  /* when to remind: default, off, at the time, or some minutes before */
+  function remindOptions() {
+    var o = [['-1', _t('rm.default')], ['-2', _t('rm.off')], ['0', _t('rm.atTime')]];
+    [5, 10, 15, 30, 60, 120, 1440].forEach(function (m) { o.push([String(m), _t('rm.before', { t: fmtLead(m) })]); });
+    return o;
+  }
+  function fmtLead(m) { return m >= 1440 && m % 1440 === 0 ? _t('rm.days', { n: m / 1440 }) : fmtMin(m); }
   var TASK_FIELDS = function () {
     return [
       { k: 'title', label: _t('c.0147'), full: true },
       { k: 'date', label: _t('c.0148'), type: 'date' },
       { k: 'time', label: _t('c.0149'), type: 'time' },
+      { k: 'remind', label: _t('rm.field'), type: 'select', options: remindOptions(), def: '-1' },
       { k: 'repeat', label: _t('c.0150'), type: 'select', options: [['none', _t('c.0151')], ['daily', _t('c.0152')], ['weekly', _t('c.0153')], ['monthly', _t('c.0154')]], def: 'none' },
       { k: 'prio', label: _t('c.0155'), type: 'select', options: [['0', _t('c.0156')], ['1', _t('c.0132')], ['2', _t('c.0157')]], def: '0' },
       { k: 'est', label: _t('c.0158'), type: 'number', def: 0 },
@@ -988,7 +997,7 @@
   };
   function addTask(o) {
     if (!o.title) return null;
-    var t = { id: uid(), title: o.title, date: o.date || '', time: o.time || '', repeat: o.repeat || 'none', prio: +o.prio || 0, areaId: o.areaId || '', projectId: o.projectId || '', notes: o.notes || '', est: +o.est || 0, spent: 0, status: o.status || 'todo', doneDates: [], created: Date.now() };
+    var t = { id: uid(), title: o.title, date: o.date || '', time: o.time || '', repeat: o.repeat || 'none', prio: +o.prio || 0, remind: (o.remind === '' || o.remind == null || isNaN(+o.remind)) ? -1 : +o.remind, areaId: o.areaId || '', projectId: o.projectId || '', notes: o.notes || '', est: +o.est || 0, spent: 0, status: o.status || 'todo', doneDates: [], created: Date.now() };
     S.tasks.push(t); save(); return t;
   }
   function taskFields(initial, onSave, onDelete) {
@@ -1018,7 +1027,7 @@
   }
   function editTask(t) {
     var dlg = modal(_t('c.0162'), taskFields(t, function (o) {
-      Object.assign(t, o, { prio: +o.prio || 0, est: +o.est || 0 }); save(); dlg.close(); render();
+      Object.assign(t, o, { prio: +o.prio || 0, est: +o.est || 0, remind: (o.remind === '' || isNaN(+o.remind)) ? -1 : +o.remind }); save(); dlg.close(); render();
     }, function () { confirmBox(_t('c.0163'), function () { S.tasks.splice(S.tasks.indexOf(t), 1); save(); dlg.close(); render(); }); }), [], { noFocus: true });
   }
   function studyFields(done, preset) {
@@ -1054,7 +1063,7 @@
     weekStart: weekStart, nice: nice, fmtMin: fmtMin, hours: hours, p2: p2, occurs: occurs, isDone: isDone, toggleTask: toggleTask, isRep: isRep,
     tasksOn: tasksOn, overdue: overdue, byId: byId, areaOf: areaOf, skillMinutes: skillMinutes, minutesByDay: minutesByDay, habitStreak: habitStreak,
     toast: toast, modal: modal, confirmBox: confirmBox, form: form, quickAdd: quickAdd, capture: capture, editTask: editTask, addTask: addTask, taskFields: taskFields,
-    openStudy: openStudy, areaOptions: areaOptions, projectOptions: projectOptions, skillOptions: skillOptions, AREA_COLORS: AREA_COLORS,
+    openStudy: openStudy, remindOptions: remindOptions, fmtLead: fmtLead, areaOptions: areaOptions, projectOptions: projectOptions, skillOptions: skillOptions, AREA_COLORS: AREA_COLORS,
     weekOrder: weekOrder, dayIdx: dayIdx, isoWeek: isoWeek, weeksInYear: weeksInYear, weekNo: weekNo, isoMonday: isoMonday, timeInfo: timeInfo,
     seed: seed, migrate: migrate, ACCENTS: ACCENTS, snapList: snapList, snapNow: function () { saveNow(); return snapshot(true); }, snapRestore: snapRestore, snapClear: snapClear, storageInfo: storageInfo, appName: appName, saveNow: saveNow, memoryOnly: function () { return memoryOnly; }, byTime: byTime,
     validate: validateAndMigrate, hasUserData: hasUserData, mergeData: mergeData, wipeLocal: wipeLocal, download: download,
