@@ -112,11 +112,14 @@
   };
   var FIX = {
     areas: function (x) { x.name = str(x.name) || _t('c.0047'); x.color = typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? x.color : AREA_COLORS[9]; x.score = num(x.score, 5, 0, 10); return x; },
-    projects: function (x) { x.name = str(x.name) || _t('c.0048'); x.desc = str(x.desc); x.areaId = str(x.areaId); x.color = str(x.color); return x; },
+    projects: function (x) { x.name = str(x.name) || _t('c.0048'); x.desc = str(x.desc); x.areaId = str(x.areaId); x.color = str(x.color);
+      x.icon = str(x.icon).slice(0, 8); x.status = ['active', 'paused', 'done'].indexOf(x.status) > -1 ? x.status : 'active'; x.due = vday(x.due); x.remind = num(x.remind, -1, -2, 43200); x.view = x.view === 'board' ? 'board' : 'page';
+      x.items = (Array.isArray(x.items) ? x.items : []).filter(function (i) { return i && typeof i === 'object'; }).slice(0, 500).map(function (i) { return { id: str(i.id) || uid(), type: ['phase', 'h', 'p', 'callout', 'hr'].indexOf(i.type) > -1 ? i.type : 'p', text: str(i.text).slice(0, 20000), open: i.open !== false }; });
+      return x; },
     skills: function (x) { x.name = str(x.name) || _t('c.0049'); x.areaId = str(x.areaId); x.target = num(x.target, 0, 0); x.level = num(x.level, 0, 0); return x; },
     tasks: function (x) {
       x.title = str(x.title) || _t('c.0050'); x.date = vday(x.date); x.time = str(x.time); x.repeat = str(x.repeat, 'none') || 'none'; x.status = str(x.status, 'todo') || 'todo';
-      x.prio = num(x.prio, 0, 0, 2); x.remind = num(x.remind, -1, -2, 43200); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0);
+      x.prio = num(x.prio, 0, 0, 2); x.remind = num(x.remind, -1, -2, 43200); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.phaseId = str(x.phaseId); x.parentId = str(x.parentId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0);
       if (x.doneDates !== undefined) x.doneDates = Array.isArray(x.doneDates) ? x.doneDates.filter(function (v) { return typeof v === 'string'; }) : [];
       return x;
     },
@@ -997,7 +1000,7 @@
   };
   function addTask(o) {
     if (!o.title) return null;
-    var t = { id: uid(), title: o.title, date: o.date || '', time: o.time || '', repeat: o.repeat || 'none', prio: +o.prio || 0, remind: (o.remind === '' || o.remind == null || isNaN(+o.remind)) ? -1 : +o.remind, areaId: o.areaId || '', projectId: o.projectId || '', notes: o.notes || '', est: +o.est || 0, spent: 0, status: o.status || 'todo', doneDates: [], created: Date.now() };
+    var t = { id: uid(), title: o.title, date: o.date || '', time: o.time || '', repeat: o.repeat || 'none', prio: +o.prio || 0, remind: (o.remind === '' || o.remind == null || isNaN(+o.remind)) ? -1 : +o.remind, areaId: o.areaId || '', projectId: o.projectId || '', phaseId: o.phaseId || '', parentId: o.parentId || '', notes: o.notes || '', est: +o.est || 0, spent: 0, status: o.status || 'todo', doneDates: [], created: Date.now() };
     S.tasks.push(t); save(); return t;
   }
   function taskFields(initial, onSave, onDelete) {

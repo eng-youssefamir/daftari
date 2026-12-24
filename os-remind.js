@@ -33,6 +33,10 @@
       var tm = e.time || '09:00', due = at(e.date, tm);
       if (n >= due - L * 60000 && n < due + GRACE) fire('e:' + e.id + ':' + L, e.title, leadText(L, e.time || ''), 'event', 'calendar/' + e.date);
     });
+    (OS.S.projects || []).forEach(function (pr) {
+      if (!pr.due || pr.status === 'done') return; var L = lead(pr, 1440); if (L == null || pr.due < td) return;
+      var due = at(pr.due, '09:00'); if (n >= due - L * 60000 && n < due + GRACE) fire('p:' + pr.id + ':' + L, pr.name, leadText(L, pr.due), 'project', 'projects/' + pr.id);
+    });
     var hm = new Date(n), nowMin = hm.getHours() * 60 + hm.getMinutes();
     function when(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
     OS.S.habits.forEach(function (x) {
