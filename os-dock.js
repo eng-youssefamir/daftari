@@ -42,7 +42,8 @@
     var cur = P.taskId ? U.byId(OS.S.tasks, P.taskId) : null;
     if (P.running) { r.lab.textContent = _t('dock.now') + ' \u00B7 ' + OS.pomo.clock(OS.pomo.left()); r.ttl.textContent = (cur && cur.title) || P.label || OS.pomo.MODE_NAME[P.mode]; r.act.textContent = '\u23F8'; r.act.setAttribute('aria-label', _t('v.0083')); }
     else if (st.next) { r.lab.textContent = _t('dock.next'); r.ttl.textContent = st.next.title; r.act.textContent = '\u25B6'; r.act.setAttribute('aria-label', _t('tm.start')); }
-    else { r.lab.textContent = _t('dock.next'); r.ttl.textContent = _t('dock.none'); r.act.textContent = '\u271A'; r.act.setAttribute('aria-label', _t('h.add')); }
+    else { r.lab.textContent = _t('dock.next'); r.ttl.textContent = _t('dock.none'); r.act.textContent = ''; }
+    r.act.hidden = !P.running && !st.next; dock.classList.toggle('idle', r.act.hidden);
     dock.classList.toggle('run', !!P.running);
   }
 
