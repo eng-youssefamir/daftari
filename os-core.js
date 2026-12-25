@@ -113,7 +113,10 @@
   var FIX = {
     areas: function (x) { x.name = str(x.name) || _t('c.0047'); x.color = typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? x.color : AREA_COLORS[9]; x.score = num(x.score, 5, 0, 10); return x; },
     projects: function (x) { x.name = str(x.name) || _t('c.0048'); x.desc = str(x.desc); x.areaId = str(x.areaId); x.color = str(x.color);
-      x.icon = str(x.icon).slice(0, 8); x.status = ['active', 'paused', 'done'].indexOf(x.status) > -1 ? x.status : 'active'; x.due = vday(x.due); x.remind = num(x.remind, -1, -2, 43200); x.view = x.view === 'board' ? 'board' : 'page';
+      x.icon = str(x.icon).slice(0, 8); x.status = ['active', 'paused', 'done'].indexOf(x.status) > -1 ? x.status : 'active'; x.due = vday(x.due); x.remind = num(x.remind, -1, -2, 43200); x.view = ['list', 'board', 'week'].indexOf(x.view) > -1 ? x.view : 'list'; x.at = num(x.at, 0, 0);
+      x.notes = (Array.isArray(x.notes) ? x.notes : []).filter(function (i) { return i && typeof i === 'object'; }).slice(0, 300).map(function (i) { return { id: str(i.id) || uid(), title: str(i.title).slice(0, 200), text: str(i.text).slice(0, 50000), at: num(i.at, Date.now(), 0), pin: !!i.pin, color: str(i.color).slice(0, 9) }; });
+      x.log = (Array.isArray(x.log) ? x.log : []).filter(function (i) { return i && typeof i === 'object'; }).slice(-1000).map(function (i) { return { id: str(i.id) || uid(), at: num(i.at, Date.now(), 0), text: str(i.text).slice(0, 5000), tone: ['good', 'risk', 'block'].indexOf(i.tone) > -1 ? i.tone : '' }; });
+      x.links = (Array.isArray(x.links) ? x.links : []).filter(function (i) { return i && typeof i === 'object' && /^https?:\/\//i.test(str(i.url)); }).slice(0, 200).map(function (i) { return { id: str(i.id) || uid(), title: str(i.title).slice(0, 200), url: str(i.url).slice(0, 2000) }; });
       x.items = (Array.isArray(x.items) ? x.items : []).filter(function (i) { return i && typeof i === 'object'; }).slice(0, 500).map(function (i) { return { id: str(i.id) || uid(), type: ['phase', 'h', 'p', 'callout', 'hr'].indexOf(i.type) > -1 ? i.type : 'p', text: str(i.text).slice(0, 20000), open: i.open !== false }; });
       return x; },
     skills: function (x) { x.name = str(x.name) || _t('c.0049'); x.areaId = str(x.areaId); x.target = num(x.target, 0, 0); x.level = num(x.level, 0, 0); return x; },
