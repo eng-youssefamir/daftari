@@ -322,6 +322,7 @@
         }
         case 'add_habit': {
           n = clip(a.name, 60); if (!n) return { ok: false, error: _t('a.0087') };
+          if (OS.pro && !OS.pro.can('habit')) return { ok: false, error: _t('pro.limitErr') };
           var tw = U.clamp(Math.round(+a.times_per_week) || 7, 1, 7);
           st.habits.push({ id: U.uid(), name: n, areaId: findArea(a.area), target: tw, log: {} }); OS.save();
           act(_t('a.0090',{n:n, tw:tw})); return { ok: true };
@@ -341,6 +342,7 @@
         }
         case 'add_project': {
           n = clip(a.name, 60); if (!n) return { ok: false, error: _t('a.0087') };
+          if (OS.pro && !OS.pro.can('project')) return { ok: false, error: _t('pro.limitErr') };
           it = { id: U.uid(), name: n, desc: clip(a.description, 200), areaId: findArea(a.area), color: '#2F7F79' };
           st.projects.push(it); OS.save(); act(_t('a.0099',{n:n})); return { ok: true, id: it.id };
         }
@@ -414,6 +416,7 @@
   }
   function ask(text) {
     var c = cfg(), P = c && PROVIDERS[c.provider]; if (!c || !P || busy || !text.trim()) return;
+    if (OS.pro) { var qq = OS.pro.aiCheck(); if (!qq.ok) { msgs.push({ r: 'u', t: text }); msgs.push({ r: 'err', t: _t('pro.aiWait', { t: OS.pro.waitText(qq.resetAt - Date.now()) }) }); paintChat(); OS.pro.paywall('ai'); return; } OS.pro.aiUse(); var ql = document.querySelector('.pro-aileft'); if (ql) ql.textContent = OS.pro.aiLeftText(); }
     busy = true; msgs.push({ r: 'u', t: text }); paintChat();
     gate = { count: 0, queue: [], msg: null }; var before = snapState();
     var turn = { role: 'user', text: text, data: JSON.stringify(context()), latest: true };
@@ -473,6 +476,7 @@
   }
   /* opts: {text, ids, onDone}. text = unsaved text from the box; ids = saved quick thoughts to organise (and replace) */
   function organizeFlow(opts) {
+    if (OS.pro && !OS.pro.gate('brain')) return;
     var c = cfg(); if (!c || !PROVIDERS[c.provider]) { noKey(); return; }
     var body = h('div'), dlg = U.modal(_t('a.0151'), body, [], { wide: true, noFocus: true }), P = PROVIDERS[c.provider];
     var text = opts.text || '';
@@ -530,7 +534,8 @@
       body.append(h('p', { class: 'ai-m err', text: e.bad ? _t('a.0175') : errText(e) }), h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: function () { dlg.close(); } }, _t('a.0176'))));
     });
   }
-  OS.ai = { organizeFlow: organizeFlow, ready: function () { var c = cfg(); return !!(c && PROVIDERS[c.provider]); }, label: function () { var c = cfg(); return c && PROVIDERS[c.provider] ? PROVIDERS[c.provider].label.replace(/ \(.*/, '') : ''; } };
+  function raw(sys, text, o) { var c = cfg(), P = c && PROVIDERS[c.provider]; if (!P) return Promise.reject(new Error('no provider')); return callRetry(P, c, sys, [{ role: 'user', text: String(text).slice(0, 12000) }], [], { max: (o && o.max) || 4096, temp: (o && o.temp) || 0.3 }).then(function (r) { return r.text; }); }
+  OS.ai = { raw: raw, parseJSON: parseJSON, noKey: noKey, organizeFlow: organizeFlow, ready: function () { var c = cfg(); return !!(c && PROVIDERS[c.provider]); }, label: function () { var c = cfg(); return c && PROVIDERS[c.provider] ? PROVIDERS[c.provider].label.replace(/ \(.*/, '') : ''; } };
 
 
   /* ---------- screen ---------- */
@@ -626,7 +631,7 @@
     [[_t('a.0211'), _t('a.0212')], [_t('a.0213'), '', _t('a.0214') + ' '], [_t('a.0215'), _t('a.0216')], [_t('a.0217'), _t('a.0218')], [_t('a.0219'), _t('a.0220')], [_t('a.0221'), _t('a.0222')], [_t('a.0223'), _t('a.0224')]].forEach(function (q) { chips.append(h('button', { type: 'button', class: 'chip', onclick: function () { if (q[2]) { inp.value = q[2]; inp.focus(); } else ask(q[1]); } }, q[0])); });
     var shareChk = h('input', { type: 'checkbox', id: 'ai-share' }); shareChk.checked = c.share !== false;
     shareChk.addEventListener('change', function () { c.share = shareChk.checked; setCfg(c); U.toast(c.share ? _t('a.0225') : _t('a.0226')); });
-    root.append(h('section', { class: 'card ai-card' }, chatEl, chips, h('label', { class: 'ai-share', for: 'ai-share' }, shareChk, h('span', { class: 'muted', text: _t('a.0227') })), h('div', { class: 'ai-in' }, inp, h('button', { class: 'btn primary', type: 'button', onclick: send }, _t('a.0228')))));
+    root.append(h('section', { class: 'card ai-card' }, chatEl, h('small', { class: 'muted pro-aileft', text: OS.pro ? OS.pro.aiLeftText() : '' }), chips, h('label', { class: 'ai-share', for: 'ai-share' }, shareChk, h('span', { class: 'muted', text: _t('a.0227') })), h('div', { class: 'ai-in' }, inp, h('button', { class: 'btn primary', type: 'button', onclick: send }, _t('a.0228')))));
     logEl = h('section', { class: 'card ai-log' }); root.append(logEl); paintLog();
     root.append(h('details', { class: 'selfrate' }, h('summary', { text: _t('a.0229') }), h('div', { class: 'vact' },
       h('span', { class: 'muted', text: _t('a.0231',{label:PROVIDERS[c.provider].label, model:c.model}) }),

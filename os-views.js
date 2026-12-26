@@ -17,7 +17,7 @@
     return h('div', { class: 'vhead' }, h('div', null, h('h1', { text: title }), sub ? h('p', { class: 'sub', text: sub }) : null), h('div', { class: 'vact' }, actions || []));
   }
   function btn(label, fn, cls) { return h('button', { class: 'btn ' + (cls || ''), type: 'button', onclick: fn }, label); }
-  OS.ui = { head: head, card: function () { return card.apply(null, arguments); } };
+  OS.ui = { head: head, card: function () { return card.apply(null, arguments); }, stat: function () { return stat.apply(null, arguments); }, bar: function () { return bar.apply(null, arguments); }, barChart: function () { return barChart.apply(null, arguments); }, heatmap: function () { return heatmap.apply(null, arguments); } };
   function empty(msg, action) { return h('div', { class: 'empty' }, h('p', { text: msg }), action || null); }
   function card(title, body, extra) {
     return h('section', { class: 'card' }, title ? h('div', { class: 'card-h' }, h('h2', { text: title }), extra || null) : null, body);
@@ -597,7 +597,7 @@
   };
   function weekHits(x) { var n = 0, ws = U.weekStart(U.today()); for (var i = 0; i < 7; i++) if (x.log[U.addDays(ws, i)]) n++; return n; }
   function editHabit(x) {
-    var isNew = !x; x = x || { name: '', areaId: '', target: 7 };
+    var isNew = !x; if (isNew && OS.pro && !OS.pro.gate('habit')) return; x = x || { name: '', areaId: '', target: 7 };
     U.form(isNew ? _t('v.0143') : _t('v.0144'), [{ k: 'name', label: _t('v.0145'), full: true }, { k: 'areaId', label: _t('v.0131'), type: 'select', options: U.areaOptions() }, { k: 'target', label: _t('v.0146'), type: 'number', min: 1, max: 7, def: 7 }, { k: 'remindAt', label: _t('rm.habitAt'), type: 'time' }], x, function (o) {
       if (!o.name) return false;
       if (isNew) S().habits.push({ id: U.uid(), name: o.name, areaId: o.areaId, remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7), log: {} }); else Object.assign(x, o, { remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7) });
@@ -814,7 +814,7 @@
     var ready = OS.ai && OS.ai.ready();
     root.append(card(null, h('div', null, ta, h('div', { class: 'row-end' },
       h('small', { class: 'muted', text: ready ? _t('v.0272',{label:OS.ai.label()}) : _t('v.0273') }),
-      btn(_t('v.0274'), organizeAI), btn(_t('v.0275'), dump, 'primary')))));
+      btn(_t('v.0274'), organizeAI), btn('✦ ' + _t('mm.btn'), function () { var v = ta.value.trim(), ids = S().notes.filter(function (n) { return n.kind === 'dump'; }).slice(0, 80).reverse().map(function (n) { return n.id; }); if (OS.mind) OS.mind.open(v ? { text: v } : { ids: ids }); }), btn(_t('v.0275'), dump, 'primary')))));
     var seg = h('div', { class: 'seg' });
     [['all', _t('v.0112')], ['dump', _t('v.0276')], ['note', _t('v.0277')]].forEach(function (f) { seg.append(btn(f[1], function () { nf = f[0]; rerender(); }, nf === f[0] ? 'on' : '')); });
     var qs = h('input', { class: 'nsearch', type: 'search', dir: 'auto', value: nq, placeholder: _t('nt.search'), 'aria-label': _t('nt.search') });
@@ -1254,6 +1254,7 @@
     root.append(card(_t('v.0129'), h('div', { class: 'fgrid' }, h('label', { class: 'field' }, h('span', { text: _t('v.0524') }), nm), h('p', { class: 'muted', text: _t('v.0525') }))));
     root.append(profileCard());
     if (OS.sync) root.append(OS.sync.card());
+    if (OS.pro) root.append(OS.pro.card());
     root.append(card(_t('v.0526'), h('div', null, h('p', { class: 'muted', text: _t('v.0527') }),
       h('div', { class: 'fgrid' }, num(_t('v.0528'), 'dailyGoal', 10, 1440, _t('v.0210')), num(_t('v.0529'), 'weeklyGoal', 30, 10080, _t('v.0210'))))));
     /* measuring rules: everything the automatic evaluation compares against is yours to set */

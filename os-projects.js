@@ -400,6 +400,7 @@
 
   /* ---------- the list of projects ---------- */
   function newProject() {
+    if (OS.pro && !OS.pro.gate('project')) return;
     var p = { id: U.uid(), name: _t('pp.untitled'), desc: '', areaId: '', color: U.AREA_COLORS[S().projects.length % U.AREA_COLORS.length], icon: '', status: 'active', due: '', remind: -1, view: 'list', items: [], notes: [], log: [], links: [], at: Date.now() };
     S().projects.push(p); save(); lens[p.id] = 'overview'; OS.go('projects/' + p.id);
     setTimeout(function () { var t = doc.querySelector('.pp-title'); if (t) { t.focus(); t.select(); } }, 300);

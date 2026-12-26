@@ -81,7 +81,7 @@
     var areas = [[_t('c.0025'), 1], [_t('c.0026'), 0], [_t('c.0027'), 2], [_t('c.0028'), 6], [_t('c.0029'), 7], [_t('c.0030'), 3], [_t('c.0031'), 5], [_t('c.0032'), 4]];
     var ar = areas.map(function (a, i) { return { id: 'a' + i, name: a[0], color: AREA_COLORS[a[1]], score: 5 }; });
     return {
-      v: SCHEMA_V, areas: ar, projects: [], tasks: [], habits: [], skills: [], sessions: [], notes: [], lists: [], wheelHistory: [], goals: [], events: [], reviews: {}, monthReviews: {}, mood: {}, focus: {}, scratch: {},
+      v: SCHEMA_V, areas: ar, projects: [], tasks: [], habits: [], skills: [], sessions: [], notes: [], pages: [], lists: [], wheelHistory: [], goals: [], events: [], reviews: {}, monthReviews: {}, mood: {}, focus: {}, scratch: {},
       purpose: { mission: '', values: [] }, profile: { name: '', avatar: '' },
       quotes: [_t('c.0033'), _t('c.0034'), _t('c.0035'), _t('c.0036'), _t('c.0037'), _t('c.0038'), _t('c.0039'), _t('c.0040'), _t('c.0041'), _t('c.0042')],
       pomo: { mode: 'work', running: false, endsAt: 0, left: 25 * 60, plan: 25 * 60, acc: 0, startAt: 0, skillId: '', taskId: '', label: '', cycle: 0, lost: 0, endedAt: 0 },
@@ -104,7 +104,7 @@
     return x;
   }
   function vday(x) { return typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(parse(x).getTime()) ? x : ''; }
-  var ARR_KEYS = ['areas', 'projects', 'tasks', 'habits', 'skills', 'sessions', 'notes', 'lists', 'wheelHistory', 'goals', 'events', 'quotes'];
+  var ARR_KEYS = ['areas', 'projects', 'tasks', 'habits', 'skills', 'sessions', 'notes', 'pages', 'lists', 'wheelHistory', 'goals', 'events', 'quotes'];
   var OBJ_KEYS = ['reviews', 'monthReviews', 'mood', 'focus', 'scratch', 'purpose', 'profile'];
   var MIGRATIONS = {
     /* v1 -> v2: the old single "autoStart" option became autoBreak + autoFocus */
@@ -132,6 +132,11 @@
       x.skillId = str(x.skillId); x.taskId = str(x.taskId); x.note = str(x.note); x.src = str(x.src); x.at = num(x.at, 0, 0); return x;
     },
     notes: function (x) { x.kind = x.kind === 'dump' ? 'dump' : 'note'; x.text = str(x.text); x.title = str(x.title); x.at = num(x.at, 0, 0); x.seen = num(x.seen, 0, 0); return (x.text || x.title) ? x : null; },
+    pages: function (x) {
+      x.title = str(x.title).slice(0, 200); x.icon = str(x.icon).slice(0, 8); x.html = str(x.html).slice(0, 300000); x.pin = !!x.pin; x.at = num(x.at, Date.now(), 0); x.upd = num(x.upd, x.at, 0);
+      x.topics = (Array.isArray(x.topics) ? x.topics : []).filter(function (t) { return typeof t === 'string' && t.trim(); }).map(function (t) { return t.trim().slice(0, 40); }).filter(function (t, i, a) { return a.indexOf(t) === i; }).slice(0, 8);
+      return (x.title || x.html) ? x : null;
+    },
     lists: function (x) {
       x.name = str(x.name) || _t('c.0052');
       x.items = (Array.isArray(x.items) ? x.items : []).map(function (i) { return typeof i === 'string' ? { t: i, done: false } : (isObj(i) ? { t: str(i.t), done: !!i.done } : null); }).filter(Boolean);
@@ -201,7 +206,7 @@
   }
   var migrate = validateAndMigrate;
   function hasUserData(s) {
-    return !!(s && (s.tasks.length || s.sessions.length || s.notes.length || s.habits.length || s.goals.length || s.projects.length || s.events.length || s.lists.length || Object.keys(s.mood).length || Object.keys(s.reviews).length));
+    return !!(s && (s.tasks.length || s.sessions.length || s.notes.length || (s.pages || []).length || s.habits.length || s.goals.length || s.projects.length || s.events.length || s.lists.length || Object.keys(s.mood).length || Object.keys(s.reviews).length));
   }
   /* the original text is kept in 'ya-os-corrupt' (and in memory) before anything can overwrite it */
   function quarantine(text) { corruptRaw = text; try { localStorage.setItem(CORRUPT_KEY, text); return true; } catch (e) { return false; } }
@@ -243,6 +248,7 @@
     return L.join('\n') + '\n';
   }
   function exportData(kind, o) {
+    if (OS.pro && !OS.pro.gate('export')) return;
     var st = S.settings;
     if (kind === 'md') download('life-os-' + today() + '.md', toMarkdown(o), 'text/markdown;charset=utf-8');
     else download('life-os-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json');
@@ -282,7 +288,7 @@
       });
     }
     byName('areas'); byName('projects'); byName('skills');
-    ['tasks', 'habits', 'sessions', 'notes', 'lists', 'goals', 'events'].forEach(byId);
+    ['tasks', 'habits', 'sessions', 'notes', 'pages', 'lists', 'goals', 'events'].forEach(byId);
     inc.wheelHistory.forEach(function (w) { var k = canon(w); if (!out.wheelHistory.some(function (x) { return canon(x) === k; })) { out.wheelHistory.push(w); count('wheelHistory'); } });
     inc.quotes.forEach(function (q) { if (out.quotes.indexOf(q) < 0) { out.quotes.push(q); count('quotes'); } });
     ['reviews', 'monthReviews', 'mood', 'focus', 'scratch'].forEach(function (c) { Object.keys(inc[c]).forEach(function (k) { if (!out[c][k]) { out[c][k] = inc[c][k]; count(c); } }); });
@@ -794,13 +800,13 @@
   var NAV = [
     ['today', _t('c.0097'), '◉'], ['calendar', _t('c.0098'), '▦'], ['tasks', _t('c.0099'), '☑'], ['projects', _t('c.0100'), '◧'], ['goals', _t('c.0101'), '◎'],
     ['habits', _t('c.0102'), '↻'], ['skills', _t('c.0103'), '✎'], ['pomodoro', _t('c.0104'), '◔'], ['wheel', _t('c.0105'), '✺'],
-    ['analysis', _t('c.0106'), '◈'], ['assistant', _t('c.0107'), '✧'], ['review', _t('c.0108'), '✔'], ['month', _t('c.0109'), '❖'], ['notes', _t('c.0110'), '✦'], ['lists', _t('c.0111'), '☰'], ['stats', _t('c.0112'), '▤'], ['settings', _t('c.0113'), '⚙']
+    ['analysis', _t('c.0106'), '◈'], ['assistant', _t('c.0107'), '✧'], ['review', _t('c.0108'), '✔'], ['month', _t('c.0109'), '❖'], ['notes', _t('c.0110'), '✦'], ['lists', _t('c.0111'), '☰'], ['pages', _t('nav.pages'), '¶'], ['widgets', _t('nav.widgets'), '▣'], ['stats', _t('c.0112'), '▤'], ['settings', _t('c.0113'), '⚙']
   ];
   /* sidebar groups: today on top, settings at the bottom, the rest folded into four groups */
   var GROUPS = [
-    { id: 'plan', t: _t('c.0114'), v: ['calendar', 'tasks', 'projects', 'goals'] },
+    { id: 'plan', t: _t('c.0114'), v: ['calendar', 'tasks', 'projects', 'goals', 'widgets'] },
     { id: 'grow', t: _t('c.0115'), v: ['habits', 'skills', 'pomodoro'] },
-    { id: 'mind', t: _t('c.0116'), v: ['notes', 'lists', 'assistant'] },
+    { id: 'mind', t: _t('c.0116'), v: ['pages', 'notes', 'lists', 'assistant'] },
     { id: 'rev', t: _t('c.0117'), v: ['analysis', 'wheel', 'stats', 'review', 'month'] }
   ];
   var GKEY = 'ya-os-navg';
@@ -857,6 +863,7 @@
     S.tasks.forEach(function (t) { if (m(t.title) || m(t.notes)) out.push([_t('c.0132'), t.title, function () { editTask(t); }, t]); });
     S.projects.forEach(function (p) { if (m(p.name)) out.push([_t('c.0048'), p.name, function () { OS.go('projects/' + p.id); }]); });
     S.notes.forEach(function (n) { if (m(n.text) || m(n.title)) out.push([n.kind === 'dump' ? _t('c.0133') : _t('c.0134'), (n.title || n.text).slice(0, 80), function () { OS.go('notes'); }]); });
+    (S.pages || []).forEach(function (p) { if (m(p.title) || (OS.pageText && m(OS.pageText(p)))) out.push([_t('nav.pages'), p.title || _t('pg.untitled'), function () { OS.go('pages/' + p.id); }]); });
     S.skills.forEach(function (s) { if (m(s.name)) out.push([_t('c.0049'), s.name, function () { OS.go('skills'); }]); });
     S.habits.forEach(function (x) { if (m(x.name)) out.push([_t('c.0051'), x.name, function () { OS.go('habits'); }]); });
     S.lists.forEach(function (l) { if (m(l.name)) out.push([_t('c.0052'), l.name, function () { OS.go('lists'); }]); });

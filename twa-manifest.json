@@ -1,0 +1,52 @@
+{
+  "packageId": "io.github.engyoussefamir.daftari",
+  "host": "eng-youssefamir.github.io",
+  "name": "Daftari",
+  "launcherName": "دفتري",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#145B53",
+  "themeColorDark": "#19272B",
+  "navigationColor": "#145B53",
+  "navigationColorDark": "#19272B",
+  "navigationDividerColor": "#145B53",
+  "navigationDividerColorDark": "#19272B",
+  "backgroundColor": "#F5F2EB",
+  "enableNotifications": false,
+  "startUrl": "/daftari/os.html#today",
+  "iconUrl": "https://eng-youssefamir.github.io/daftari/icon-512.png",
+  "maskableIconUrl": "https://eng-youssefamir.github.io/daftari/maskable-512.png",
+  "webManifestUrl": "https://eng-youssefamir.github.io/daftari/manifest.json",
+  "fullScopeUrl": "https://eng-youssefamir.github.io/daftari/",
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "minSdkVersion": 21,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "daftari"
+  },
+  "features": {
+    "playBilling": {
+      "enabled": true
+    }
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuestOnly": false,
+  "fallbackType": "customtabs",
+  "shortcuts": [
+    {
+      "name": "اليوم",
+      "short_name": "Today",
+      "url": "/daftari/os.html#today",
+      "chosenIconUrl": "https://eng-youssefamir.github.io/daftari/icon-192.png"
+    },
+    {
+      "name": "الكتابة",
+      "short_name": "Writing",
+      "url": "/daftari/os.html#pages",
+      "chosenIconUrl": "https://eng-youssefamir.github.io/daftari/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli"
+}

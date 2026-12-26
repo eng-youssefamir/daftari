@@ -43,7 +43,7 @@
   function drop() { sess = null; lsSet(AUTH, null); lsSet(META, null); state = 'guest'; paint(); }
 
   /* ---------- sync ---------- */
-  function hasData() { var s = S(); return !!(s.tasks.length || s.sessions.length || s.notes.length || s.habits.length || s.goals.length || s.projects.length || s.events.length || s.lists.length || Object.keys(s.mood).length || Object.keys(s.reviews).length); }
+  function hasData() { var s = S(); return !!(s.tasks.length || s.sessions.length || s.notes.length || (s.pages || []).length || s.habits.length || s.goals.length || s.projects.length || s.events.length || s.lists.length || Object.keys(s.mood).length || Object.keys(s.reviews).length); }
   function paint() {
     if (!chip) return;
     var map = { guest: [_t('s.0013'), _t('s.0014')], idle: ['☁', _t('s.0015')], ok: [_t('s.0016'), _t('s.0017')], sync: [_t('s.0018'), _t('s.0019')], off: [_t('s.0020'), _t('s.0021')], wait: [_t('s.0022'), _t('s.0023')] };
