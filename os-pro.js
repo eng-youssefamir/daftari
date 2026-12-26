@@ -10,6 +10,7 @@
     ids: { yearly: 'daftari_pro_yearly', monthly: 'daftari_pro_monthly', lifetime: 'daftari_pro_lifetime' },   /* product ids you create in Play Console */
     free: { projects: 2, habits: 3, pages: 5, aiMessages: 3, aiHours: 5 },
     openOutsidePlay: false,      /* true = the web version is fully unlocked (handy for your own site); false = limits apply everywhere */
+    owners: ['eng.youssefamir@gmail.com'],   /* signed-in accounts that always get Pro (the app owner) */
     graceDays: 7,                /* keep Pro this long if Google Play cannot be reached */
     billing: 'https://play.google.com/billing',
     manage: 'https://play.google.com/store/account/subscriptions'
@@ -20,7 +21,9 @@
   function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
   function st() { return jget(KEY, { on: false, plan: '', at: 0, checked: 0 }); }
   function inPlay() { return 'getDigitalGoodsService' in window; }
+  function owner() { var u = OS.sync && OS.sync.user && OS.sync.user(), m = u && u.email && String(u.email).toLowerCase(); return !!m && CFG.owners.indexOf(m) >= 0; }
   function is() {
+    if (owner()) return true;
     if (CFG.openOutsidePlay && !inPlay()) return true;
     var s = st(); if (!s.on) return false;
     return (Date.now() - (s.checked || s.at || 0)) < CFG.graceDays * 864e5;
@@ -124,11 +127,11 @@
     var use = h('div', { class: 'pro-use' });
     use.append(h('span', { class: 'tag', text: _t('pro.useProjects', { n: OS.i18n.num(S().projects.length), max: on ? '∞' : OS.i18n.num(c.projects) }) }), h('span', { class: 'tag', text: _t('pro.useHabits', { n: OS.i18n.num(S().habits.length), max: on ? '∞' : OS.i18n.num(c.habits) }) }), h('span', { class: 'tag', text: aiLeftText() }));
     box.append(use);
-    box.append(h('div', { class: 'row' }, on ? (s.plan === 'lifetime' ? null : h('a', { class: 'btn', href: CFG.manage, target: '_blank', rel: 'noopener noreferrer', text: _t('pro.manage') })) : h('button', { type: 'button', class: 'btn primary', onclick: function () { paywall(); } }, '✦ ' + _t('pro.upgrade')), h('button', { type: 'button', class: 'btn', onclick: function () { refresh().then(function (r) { U.toast(r ? _t('pro.restored') : _t('pro.noPurchase')); OS.render(); }); } }, _t('pro.restore'))));
+    box.append(h('div', { class: 'row' }, on ? (s.plan === 'lifetime' || owner() ? null : h('a', { class: 'btn', href: CFG.manage, target: '_blank', rel: 'noopener noreferrer', text: _t('pro.manage') })) : h('button', { type: 'button', class: 'btn primary', onclick: function () { paywall(); } }, '✦ ' + _t('pro.upgrade')), h('button', { type: 'button', class: 'btn', onclick: function () { refresh().then(function (r) { U.toast(r ? _t('pro.restored') : _t('pro.noPurchase')); OS.render(); }); } }, _t('pro.restore'))));
     return OS.ui.card(_t('pro.title'), box);
   }
 
-  OS.pro = { is: is, can: can, gate: gate, paywall: paywall, badge: badge, card: card, refresh: refresh, aiCheck: aiCheck, aiUse: aiUse, aiLeftText: aiLeftText, waitText: waitText, config: CFG, inPlay: inPlay, locked: function (k, el) { return el; } };
+  OS.pro = { owner: owner, is: is, can: can, gate: gate, paywall: paywall, badge: badge, card: card, refresh: refresh, aiCheck: aiCheck, aiUse: aiUse, aiLeftText: aiLeftText, waitText: waitText, config: CFG, inPlay: inPlay, locked: function (k, el) { return el; } };
   refresh();
   doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible' && inPlay()) refresh(); });
 })();

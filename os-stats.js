@@ -82,6 +82,33 @@
     return OS.ui.card(_t('st.insights'), box);
   }
 
+
+  /* ---------- reflection (moved here from the old weekly / monthly review pages; same saved data) ---------- */
+  function reflectCard(rec, from, to, prevFrom, prevTo, kind, nextDate) {
+    var box = h('div', null), ev = OS.ins && OS.ins.evaluate ? OS.ins.evaluate(from, to) : null, auto = ev && ev.score != null ? ev.score : null;
+    function save() { rec.at = Date.now(); OS.save(); }
+    var rb = h('div', { class: 'rate' });
+    function paintRate() { rb.innerHTML = ''; for (var i = 1; i <= 10; i++) rb.append(h('button', { type: 'button', class: 'rb' + (rec.rating === i ? ' on' : ''), 'aria-pressed': String(rec.rating === i), onclick: (function (n) { return function () { rec.rating = rec.rating === n ? 0 : n; save(); paintRate(); }; })(i) }, N(i))); }
+    paintRate();
+    box.append(h('div', { class: 'ratebox' }, h('div', { class: 'rh' }, h('b', { text: _t(kind === 'w' ? 'v.0459' : 'v.0505') }), auto != null ? h('span', { class: 'muted', text: _t('v.0447', { auto: N((auto / 10).toFixed(1)) }) }) : null), rb, h('small', { class: 'muted', text: _t('v.0448') })));
+    function ta(k, label, ph) {
+      var t = h('textarea', { rows: 3, dir: 'auto', placeholder: ph || '', 'aria-label': label }); t.value = rec[k] || '';
+      t.addEventListener('input', function () { rec[k] = t.value; save(); });
+      return h('label', { class: 'field full' }, h('span', { text: label }), t);
+    }
+    var f = kind === 'w'
+      ? [ta('wins', _t('v.0463')), ta('hard', _t('v.0464')), ta('learn', _t('v.0465')), ta('next', _t('v.0461'), _t('v.0462'))]
+      : [ta('wins', _t('v.0514')), ta('hard', _t('v.0515')), ta('learn', _t('v.0516')), ta('next', _t('v.0517'))];
+    box.append(h('div', { class: 'fgrid' }, f));
+    if (kind === 'w') box.append(h('div', { class: 'row-end' }, h('button', { type: 'button', class: 'btn primary', onclick: function () {
+      var lines = (rec.next || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      if (!lines.length) { U.toast(_t('v.0469')); return; }
+      lines.forEach(function (l) { U.addTask({ title: l, date: nextDate, prio: 1 }); });
+      U.toast(_t('v.0472', { linesCount: N(lines.length), nice: U.nice(nextDate) }));
+    } }, _t('v.0468'))));
+    return OS.ui.card(_t(kind === 'w' ? 'v.0467' : 'v.0513'), box);
+  }
+
   /* ---------- week / month / year ---------- */
   function weekPane(root, A) {
     var ws = U.addDays(U.weekStart(U.today()), off.week * 7), we = U.addDays(ws, 6), pws = U.addDays(ws, -7), pwe = U.addDays(ws, -1), D = A.D;
@@ -93,6 +120,7 @@
       OS.ui.card(_t('st.tasksByDay'), OS.ui.barChart(ds.map(function (d) { return { l: U.DAYS_S[U.parse(d).getDay()], v: D[d] ? D[d].tasks : 0, hi: d === U.today(), tip: U.nice(d) + ': ' + (D[d] ? D[d].tasks : 0) }; }), { h: 140, label: _t('st.tasksByDay') }))));
     root.append(h('div', { class: 'two even' }, skillsCard(ws, we), habitsCard(ws, we)));
     root.append(insightsCard(A));
+    root.append(reflectCard(S().reviews[ws] || (S().reviews[ws] = {}), ws, we, pws, pwe, 'w', U.addDays(ws, 7)));
   }
   function monthPane(root, A) {
     var E = monthEdges(off.month), P = monthEdges(off.month - 1), D = A.D;
@@ -104,6 +132,8 @@
     root.append(OS.ui.card(_t('st.focusByDay'), OS.ui.barChart(ds.map(function (d) { return { l: U.parse(d).getDate(), v: D[d] ? D[d].min : 0, hi: d === U.today(), tip: U.nice(d) + ': ' + U.fmtMin(D[d] ? D[d].min : 0) }; }), { h: 150, label: _t('st.focusByDay') })));
     root.append(h('div', { class: 'two even' }, weekdayCard(D, E.from, E.to), skillsCard(E.from, E.to)));
     root.append(habitsCard(E.from, E.to));
+    var ym = E.from.slice(0, 7);
+    root.append(reflectCard(S().monthReviews[ym] || (S().monthReviews[ym] = {}), E.from, E.to, P.from, P.to, 'm'));
   }
   function yearPane(root, A) {
     var y = new Date().getFullYear() + off.year, from = y + '-01-01', to = y + '-12-31', D = A.D;
@@ -194,4 +224,5 @@
     view.append(h('section', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', { text: _t('st.pomoStats') })), box));
   });
   OS.statsAgg = agg;
+  OS.statsTab = function (k) { if (TABS.indexOf(k) >= 0) tab = k; };
 })();

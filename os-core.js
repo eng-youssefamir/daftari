@@ -800,14 +800,14 @@
   var NAV = [
     ['today', _t('c.0097'), '◉'], ['calendar', _t('c.0098'), '▦'], ['tasks', _t('c.0099'), '☑'], ['projects', _t('c.0100'), '◧'], ['goals', _t('c.0101'), '◎'],
     ['habits', _t('c.0102'), '↻'], ['skills', _t('c.0103'), '✎'], ['pomodoro', _t('c.0104'), '◔'], ['wheel', _t('c.0105'), '✺'],
-    ['analysis', _t('c.0106'), '◈'], ['assistant', _t('c.0107'), '✧'], ['review', _t('c.0108'), '✔'], ['month', _t('c.0109'), '❖'], ['notes', _t('c.0110'), '✦'], ['lists', _t('c.0111'), '☰'], ['pages', _t('nav.pages'), '¶'], ['widgets', _t('nav.widgets'), '▣'], ['stats', _t('c.0112'), '▤'], ['settings', _t('c.0113'), '⚙']
+    ['assistant', _t('c.0107'), '✧'], ['notes', _t('c.0110'), '✦'], ['lists', _t('c.0111'), '☰'], ['pages', _t('nav.pages'), '¶'], ['widgets', _t('nav.widgets'), '▣'], ['stats', _t('c.0112'), '▤'], ['settings', _t('c.0113'), '⚙']
   ];
   /* sidebar groups: today on top, settings at the bottom, the rest folded into four groups */
   var GROUPS = [
     { id: 'plan', t: _t('c.0114'), v: ['calendar', 'tasks', 'projects', 'goals', 'widgets'] },
     { id: 'grow', t: _t('c.0115'), v: ['habits', 'skills', 'pomodoro'] },
     { id: 'mind', t: _t('c.0116'), v: ['pages', 'notes', 'lists', 'assistant'] },
-    { id: 'rev', t: _t('c.0117'), v: ['analysis', 'wheel', 'stats', 'review', 'month'] }
+    { id: 'rev', t: _t('c.0117'), v: ['wheel', 'stats'] }
   ];
   var GKEY = 'ya-os-navg';
   function gstate() { try { return JSON.parse(localStorage.getItem(GKEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -822,6 +822,9 @@
   var current = 'today', arg = null;
   function route() {
     var hs = (location.hash || '#today').slice(1).split('/');
+    /* the old weekly review, monthly review and performance analysis now live inside Statistics */
+    var AL = { review: 'week', month: 'month', analysis: 'overview' };
+    if (AL[hs[0]] && OS.statsTab) { OS.statsTab(AL[hs[0]]); hs = ['stats']; try { history.replaceState(null, '', '#stats'); } catch (e) { /* ignore */ } }
     current = OS.views[hs[0]] ? hs[0] : 'today';
     arg = hs[1] || null;
     render();

@@ -71,7 +71,7 @@
       box.append(h('h4', { text: _t('dock.habits') }), hp);
     }
     var go = h('div', { class: 'dk-go' });
-    [['today', '\u25C9'], ['calendar', '\u25A6'], ['notes', '\u270E'], ['pomodoro', '\u25D4'], ['review', '\u2714']].forEach(function (x) {
+    [['today', '\u25C9'], ['calendar', '\u25A6'], ['notes', '\u270E'], ['pomodoro', '\u25D4'], ['stats', '\u25A4']].forEach(function (x) {
       var a = doc.querySelector('#nav a[data-v="' + x[0] + '"]'); var tx = a ? (a.querySelector('span') || a).textContent.trim() : x[0];
       go.append(h('button', { class: 'dk-g', type: 'button', onclick: function () { close(); OS.go(x[0]); } }, h('i', { text: x[1], 'aria-hidden': 'true' }), h('span', { text: tx })));
     });

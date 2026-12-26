@@ -1012,7 +1012,7 @@
   }
   function scoreMini(td) {
     var ev = OS.ins.evaluate(U.addDays(td, -6), td), first = ev && OS.ins.insights(ev, null, null)[0];
-    return h('section', { class: 'card miniscore' }, h('div', { class: 'card-h' }, h('h2', { text: _t('v.0367') }), h('button', { class: 'mini', type: 'button', onclick: function () { OS.go('review'); } }, _t('v.0368'))),
+    return h('section', { class: 'card miniscore' }, h('div', { class: 'card-h' }, h('h2', { text: _t('v.0367') }), h('button', { class: 'mini', type: 'button', onclick: function () { OS.go('stats'); } }, _t('v.0368'))),
       h('div', { class: 'ms' }, gauge(ev && ev.score), h('div', null, h('b', { text: OS.ins.grade(ev && ev.score) }), h('p', { class: 'muted', text: first ? first.text : _t('v.0369'), dir: 'auto' }))));
   }
 
@@ -1068,7 +1068,7 @@
   }
   function dayCard(td) {
     var y = U.addDays(td, -1), e = OS.ins.dayEval(td), ey = OS.ins.dayEval(y);
-    var head2 = h('div', { class: 'card-h' }, h('h2', { text: _t('v.0388') }), h('button', { class: 'mini', type: 'button', onclick: function () { OS.go('analysis'); } }, _t('v.0389')));
+    var head2 = h('div', { class: 'card-h' }, h('h2', { text: _t('v.0388') }), h('button', { class: 'mini', type: 'button', onclick: function () { OS.go('stats'); } }, _t('v.0389')));
     var body = dayBox(td);
     var yl = ey && ey.score != null ? h('p', { class: 'muted fine', text: _t('v.0391',{score:Math.round(ey.score), verdict:ey.verdict, v:ey.weak[0] ? ' · ' + ey.weak[0] : ''}) }) : null;
     return h('section', { class: 'card daycard' }, head2, body, yl);
@@ -1451,7 +1451,7 @@
     if (b && !reduce) { b.classList.remove('press'); void b.offsetWidth; b.classList.add('press'); }
   }, { passive: true });
   /* keyboard: g then a letter jumps to a page, ? shows the list */
-  var MAP = { t: ['today', _t('v.0026')], c: ['calendar', _t('v.0097')], k: ['tasks', _t('v.0106')], p: ['projects', _t('v.0121')], h: ['habits', _t('v.0072')], s: ['skills', _t('v.0147')], m: ['pomodoro', _t('v.0086')], w: ['wheel', _t('v.0225')], a: ['analysis', _t('v.0392')], r: ['review', _t('v.0449')], i: ['stats', _t('v.0477')], o: ['settings', _t('v.0519')] };
+  var MAP = { t: ['today', _t('v.0026')], c: ['calendar', _t('v.0097')], k: ['tasks', _t('v.0106')], p: ['projects', _t('v.0121')], h: ['habits', _t('v.0072')], s: ['skills', _t('v.0147')], m: ['pomodoro', _t('v.0086')], w: ['wheel', _t('v.0225')], i: ['stats', _t('v.0477')], o: ['settings', _t('v.0519')] };
   var armed = 0;
   document.addEventListener('keydown', function (e) {
     var t = e.target;
