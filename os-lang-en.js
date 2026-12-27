@@ -1790,7 +1790,7 @@
  "pg.tooBig": "This page is too large. Split it into two pages.",
  "pg.tooBigS": "Too large to save",
  "pg.titlePh": "Page title",
- "pg.bodyPh": "Start writing, or paste from an AI…",
+ "pg.bodyPh": "Start writing, or paste anything and it formats itself…",
  "pg.body": "Page content",
  "pg.toolbar": "Formatting",
  "pg.addTopic": "Add a topic",
@@ -1879,5 +1879,6 @@
  "pg.narrow": "Narrow page",
  "pg.dup": "Duplicate",
  "pg.delete": "Delete page",
- "pg.confirmDel": "Delete this page for good?"
+ "pg.confirmDel": "Delete this page for good?",
+ "pg.replaceSel": "Replace selection"
 };

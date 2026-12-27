@@ -1790,7 +1790,7 @@
  "pg.tooBig": "A página é grande demais. Divida em duas.",
  "pg.tooBigS": "Grande demais para salvar",
  "pg.titlePh": "Título da página",
- "pg.bodyPh": "Comece a escrever ou cole de uma IA…",
+ "pg.bodyPh": "Comece a escrever ou cole qualquer coisa: a formatação é automática…",
  "pg.body": "Conteúdo da página",
  "pg.toolbar": "Formatação",
  "pg.addTopic": "Adicionar tópico",
@@ -1879,5 +1879,6 @@
  "pg.narrow": "Página estreita",
  "pg.dup": "Duplicar",
  "pg.delete": "Excluir página",
- "pg.confirmDel": "Excluir esta página para sempre?"
+ "pg.confirmDel": "Excluir esta página para sempre?",
+ "pg.replaceSel": "Substituir seleção"
 };

@@ -1790,7 +1790,7 @@
  "pg.tooBig": "Die Seite ist zu groß. Teile sie in zwei auf.",
  "pg.tooBigS": "Zu groß zum Speichern",
  "pg.titlePh": "Seitentitel",
- "pg.bodyPh": "Schreibe los oder füge aus einer KI ein …",
+ "pg.bodyPh": "Schreibe los oder füge alles ein, es wird automatisch formatiert …",
  "pg.body": "Seiteninhalt",
  "pg.toolbar": "Formatierung",
  "pg.addTopic": "Thema hinzufügen",
@@ -1879,5 +1879,6 @@
  "pg.narrow": "Schmale Seite",
  "pg.dup": "Duplizieren",
  "pg.delete": "Seite löschen",
- "pg.confirmDel": "Diese Seite endgültig löschen?"
+ "pg.confirmDel": "Diese Seite endgültig löschen?",
+ "pg.replaceSel": "Auswahl ersetzen"
 };

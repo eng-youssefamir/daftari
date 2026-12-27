@@ -4,7 +4,7 @@
   'use strict';
   var OS = window.OS, U = OS.u, h = U.h, doc = document;
   var MAXH = 200000;
-  var q = '', topic = '', sort = 'recent', pendingPaste = false, pending = null, aiBusy = false;
+  var q = '', topic = '', sort = 'recent', pending = null, aiBusy = false;
 
   function S() { return OS.S; }
   function N(n) { return OS.i18n.num(n); }
@@ -258,9 +258,15 @@
     if (/^\s*[-*_]{3,}\s*$/m.test(t)) s += 1;
     return s >= 2;
   }
+  /* a pasted block counts as structured text when it has Markdown marks, or is mostly a list */
+  function pasteMd(t) {
+    if (looksMd(t)) return true;
+    var L = String(t).split('\n').filter(function (x) { return x.trim(); });
+    return L.length >= 2 && L.filter(function (x) { return /^\s*([-*+]|\d+[.)])\s+\S/.test(x); }).length >= Math.ceil(L.length * 0.6);
+  }
   function plainToHtml(t) {
-    t = String(t).replace(/\r\n?/g, '\n'); if (looksMd(t)) return md2html(t);
-    return t.split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return '<p>' + esc(l.trim()) + '</p>'; }).join('');
+    t = String(t).replace(/\r\n?/g, '\n').replace(/^[ \t]*[\u2022\u25CF\u25AA]\s+/gm, '- '); if (pasteMd(t)) return md2html(t);
+    return t.split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return '<p>' + inl(l.trim()) + '</p>'; }).join('');
   }
 
   /* ================= html -> markdown ================= */
@@ -347,7 +353,7 @@
   function listView(root) {
     var all = pages(), isPro = pro();
     var free = OS.pro ? OS.pro.config.free.pages : 999;
-    var actions = [btn('⎘ ' + _t('pg.pasteAI'), function () { var p = newPage(); if (!p) return; pendingPaste = true; OS.go('pages/' + p.id); }), btn('+ ' + _t('pg.new'), function () { var p = newPage(); if (p) OS.go('pages/' + p.id); }, 'primary')];
+    var actions = [btn('+ ' + _t('pg.new'), function () { var p = newPage(); if (p) OS.go('pages/' + p.id); }, 'primary')];
     root.append(OS.ui.head(_t('nav.pages'), _t('pg.sub'), actions));
     var wrap = h('div', { class: 'pg-wrap' }), rail = h('aside', { class: 'pg-rail', 'aria-label': _t('pg.topics') }), main = h('div', { class: 'pg-main' });
     /* rail */
@@ -392,7 +398,7 @@
     function drawList() {
       listBox.textContent = ''; var r = filtered(), needle = q.trim().toLowerCase();
       if (!r.length) {
-        listBox.append(h('div', { class: 'empty pg-empty' }, h('p', { text: all.length ? _t('pg.noMatch') : _t('pg.empty') }), all.length ? null : h('div', { class: 'row' }, btn('+ ' + _t('pg.new'), function () { var p = newPage(); if (p) OS.go('pages/' + p.id); }, 'primary'), btn('⎘ ' + _t('pg.pasteAI'), function () { var p = newPage(); if (!p) return; pendingPaste = true; OS.go('pages/' + p.id); }))));
+        listBox.append(h('div', { class: 'empty pg-empty' }, h('p', { text: all.length ? _t('pg.noMatch') : _t('pg.empty') }), all.length ? null : h('div', { class: 'row' }, btn('+ ' + _t('pg.new'), function () { var p = newPage(); if (p) OS.go('pages/' + p.id); }, 'primary'))));
         return;
       }
       r.forEach(function (p) {
@@ -504,8 +510,23 @@
       var any = inTag('ul'); if (!any) doc.execCommand('insertUnorderedList', false, null);
       var u2 = inTag('ul'); if (u2) u2.classList.add('todo'); dirty(); paintTools();
     }
+    /* pasting a block of another kind at the end of a list item must not be swallowed by that list */
+    function leaveList(html) {
+      var s = window.getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+      var m = /^<(ul|ol|h[1-6]|table|pre|blockquote|hr)\b/i.exec(html);
+      var n = s.anchorNode; n = n && n.nodeType === 1 ? n : n && n.parentElement;
+      if (n === ed) { var pv = ed.childNodes[s.anchorOffset - 1]; if (pv && /^(UL|OL)$/.test(pv.tagName) && (!m || m[1].toLowerCase() !== pv.tagName.toLowerCase())) { var q = mk('p'); q.innerHTML = '<br>'; pv.after(q); var r3 = doc.createRange(); r3.setStart(q, 0); r3.collapse(true); s.removeAllRanges(); s.addRange(r3); saved = r3.cloneRange(); } return; }
+      if (!m) return;
+      var li = n && n.closest ? n.closest('li') : null;
+      if (!li || !ed.contains(li) || li.nextElementSibling) return;
+      var list = li.parentElement; if (!list || m[1].toLowerCase() === list.tagName.toLowerCase()) return;
+      var r = s.getRangeAt(0), tail = doc.createRange(); tail.selectNodeContents(li); tail.setStart(r.endContainer, r.endOffset); if (tail.toString().trim()) return;
+      var outer = list; while (outer.parentElement && outer.parentElement !== ed) outer = outer.parentElement;
+      var np = mk('p'); np.innerHTML = '<br>'; outer.after(np);
+      var r2 = doc.createRange(); r2.setStart(np, 0); r2.collapse(true); s.removeAllRanges(); s.addRange(r2); saved = r2.cloneRange();
+    }
     function insertHTML(html) {
-      restore(); var ok = false; try { ok = doc.execCommand('insertHTML', false, html); } catch (e) { ok = false; }
+      restore(); leaveList(html); var ok = false; try { ok = doc.execCommand('insertHTML', false, html); } catch (e) { ok = false; }
       if (!ok) { ed.insertAdjacentHTML('beforeend', html); }
       fixFonts(); dirty(); paintStats();
     }
@@ -663,7 +684,6 @@
     var moreItems = [
       { label: p.pin ? _t('pg.unpin') : _t('pg.pin'), fn: function () { p.pin = !p.pin; OS.save(); U.toast(p.pin ? _t('pg.pinned') : _t('pg.unpinned')); } },
       { label: wide ? _t('pg.narrow') : _t('pg.wide'), fn: function () { wide = !wide; lsSet('ya-pg-wide', wide ? '1' : '0'); sheet.classList.toggle('wide', wide); } },
-      { label: _t('pg.paste'), fn: pasteDlg },
       { label: _t('pg.dup'), fn: function () { commit(); var c = newPage({ title: p.title ? p.title + ' (2)' : '', icon: p.icon, html: p.html, topics: (p.topics || []).slice() }); if (c) { OS.go('pages/' + c.id); } } },
       { label: '🗑 ' + _t('pg.delete'), fn: function () { U.confirmBox(_t('pg.confirmDel'), function () { pending = null; clearTimeout(timer); S().pages = pages().filter(function (x) { return x.id !== p.id; }); OS.save(); OS.go('pages'); }); } }
     ];
@@ -712,37 +732,34 @@
       var rc = li.getBoundingClientRect(), rtl = getComputedStyle(li).direction === 'rtl', x = rtl ? rc.right - e.clientX : e.clientX - rc.left;
       if (x >= 0 && x < 30) { if (li.getAttribute('data-done') === '1') li.removeAttribute('data-done'); else li.setAttribute('data-done', '1'); dirty(); }
     });
+    /* one paste path for everything: AI answers, web pages, notes apps, plain text. No separate "paste from AI" step. */
+    function pasteOut(hh, tt) {
+      var out = '', tmp = mk('div');
+      if (hh && hh.trim()) {
+        out = clean(hh, false); tmp.innerHTML = out;
+        if (tmp.children.length === 1 && tmp.firstChild.tagName === 'PRE' && pasteMd(tmp.textContent)) out = clean(plainToHtml(tmp.textContent), false);
+        else if (tt && !tmp.querySelector('h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr') && pasteMd(tt)) out = clean(plainToHtml(tt), false);
+        else if (!tmp.textContent.trim() && !tmp.querySelector('table,hr') && tt) out = clean(plainToHtml(tt), false);
+      } else out = clean(plainToHtml(tt || ''), false);
+      tmp.innerHTML = out;
+      /* a single line or paragraph goes into the sentence being typed instead of splitting it */
+      if (tmp.children.length === 1 && tmp.firstChild.tagName === 'P') out = tmp.firstChild.innerHTML;
+      return out;
+    }
     ed.addEventListener('paste', function (e) {
       var cd = e.clipboardData; if (!cd) return;
-      var hh = cd.getData('text/html'), tt = cd.getData('text/plain'), out = '';
-      if (hh && hh.trim()) {
-        out = clean(hh, false);
-        var tmp = mk('div'); tmp.innerHTML = out;
-        if (tmp.children.length === 1 && tmp.firstChild.tagName === 'PRE' && looksMd(tmp.textContent)) out = clean(md2html(tmp.textContent), false);
-        else if (!tmp.textContent.trim() && !tmp.querySelector('table,hr') && tt) out = clean(plainToHtml(tt), false);
-      } else out = clean(plainToHtml(tt), false);
+      var out = pasteOut(cd.getData('text/html'), cd.getData('text/plain'));
       if (!out) return; e.preventDefault(); if (out.length > 600000) { U.toast(_t('pg.tooBig')); return; }
       insertHTML(out);
+    });
+    /* some phone keyboards insert the clipboard as typed text: treat long multi-line text the same way */
+    ed.addEventListener('beforeinput', function (e) {
+      if (e.inputType !== 'insertText' || !e.data || e.data.length < 30 || e.data.indexOf('\n') < 0) return;
+      var out = pasteOut('', e.data); if (!out) return; e.preventDefault(); insertHTML(out);
     });
     ed.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) e.preventDefault(); });
     window.addEventListener('pagehide', function () { if (timer) commit(); });
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden' && timer) commit(); });
-
-    /* ---- paste-from-AI dialog (works on phones, where long-press paste lands in a text box) ---- */
-    function pasteDlg() {
-      var ta = h('textarea', { class: 'pg-pta', dir: 'auto', rows: '10', placeholder: _t('pg.pasteHint'), 'aria-label': _t('pg.paste') });
-      var prev = h('div', { class: 'pg-ed pg-prev', dir: 'auto' }), mode = h('select', { class: 'pg-sel' }, h('option', { value: 'cursor', text: _t('pg.atCursor') }), h('option', { value: 'end', text: _t('pg.atEnd') }), h('option', { value: 'replace', text: _t('pg.replaceAll') }));
-      function draw() { var v = ta.value; prev.innerHTML = v.trim() ? clean(plainToHtml(v), false) : ''; }
-      ta.addEventListener('input', draw);
-      U.modal(_t('pg.paste'), h('div', { class: 'pg-dlg' }, h('p', { class: 'muted', text: _t('pg.pasteSub') }), ta, h('b', { class: 'pg-pl', text: _t('pg.preview') }), prev, mode), [{ label: _t('c.0063'), cls: 'ghost', fn: function () { } }, { label: _t('pg.insert'), cls: 'primary', fn: function () {
-        var out = clean(plainToHtml(ta.value), false); if (!out) { U.toast(_t('pg.empty2')); return false; }
-        if (mode.value === 'replace') { ed.innerHTML = out; dirty(); paintStats(); }
-        else if (mode.value === 'end') { ed.insertAdjacentHTML('beforeend', out); dirty(); paintStats(); }
-        else insertHTML(out);
-        return true;
-      } }], { wide: true });
-    }
-    if (pendingPaste) { pendingPaste = false; setTimeout(pasteDlg, 80); }
 
     /* ---- AI (Pro) ---- */
     var PROMPTS = {
@@ -757,15 +774,18 @@
       var body = h('div', { class: 'mm' }, h('div', { class: 'org-wait' }, h('i'), h('b', { text: _t('pg.ai.working') }), h('small', { class: 'muted', text: OS.ai.label() })));
       return U.modal(_t('pg.ai'), body, [], { noFocus: true });
     }
-    function preview(titleTxt, md, truncated, mode) {
+    function selRange() { var r = saved; return r && !r.collapsed && ed.contains(r.commonAncestorContainer) ? r.cloneRange() : null; }
+    function preview(titleTxt, md, truncated, mode, selR) {
       var prev = h('div', { class: 'pg-ed pg-prev', dir: 'auto' }); prev.innerHTML = clean(md2html(md), false);
       var html = clean(md2html(md), false), btns2 = [{ label: _t('c.0063'), cls: 'ghost', fn: function () { } }];
       function apply(how) {
         lastBefore = ed.innerHTML;
+        if (how === 'sel') { var t2 = mk('div'); t2.innerHTML = html; var h2 = t2.children.length === 1 && t2.firstChild.tagName === 'P' ? t2.firstChild.innerHTML : html; setTimeout(function () { saved = selR; insertHTML(h2); U.toast(_t('pg.ai.done')); }, 80); return; }
         if (how === 'replace') ed.innerHTML = html; else if (how === 'top') ed.insertAdjacentHTML('afterbegin', html + '<hr>'); else ed.insertAdjacentHTML('beforeend', '<hr>' + html);
         dirty(); paintStats(); U.toast(_t('pg.ai.done'));
       }
       if (mode === 'top') btns2.push({ label: _t('pg.atTop'), cls: 'primary', fn: function () { apply('top'); } });
+      else if (selR) { btns2.push({ label: _t('pg.atEnd'), fn: function () { apply('end'); } }); if (!truncated) btns2.push({ label: _t('pg.replaceSel'), cls: 'primary', fn: function () { apply('sel'); } }); }
       else { btns2.push({ label: _t('pg.atEnd'), fn: function () { apply('end'); } }); if (!truncated) btns2.push({ label: _t('pg.replaceAll'), cls: 'primary', fn: function () { apply('replace'); } }); }
       U.modal(titleTxt, h('div', { class: 'pg-dlg' }, truncated ? h('p', { class: 'muted', text: _t('pg.ai.cut') }) : null, prev), btns2, { wide: true, noFocus: true });
     }
@@ -773,7 +793,7 @@
       if (OS.pro && !OS.pro.gate('aifmt')) return;
       if (!OS.ai || !OS.ai.ready()) { OS.ai && OS.ai.noKey(); return; }
       if (aiBusy) return; commit();
-      var md = html2md(ed), titleTxt = _t('pg.ai.' + kind);
+      var selR = selRange(), md = html2md(selR ? (function () { var d = mk('div'); d.appendChild(selR.cloneContents()); if (!d.querySelector('p,h1,h2,h3,h4,h5,h6,ul,ol,table,pre,blockquote,div')) { var w = mk('p'); while (d.firstChild) w.appendChild(d.firstChild); d.appendChild(w); } return d; })() : ed), titleTxt = _t('pg.ai.' + kind);
       if (!md.trim()) { U.toast(_t('pg.empty2')); return; }
       var truncated = md.length > 11500, sys = kind === 'translate' ? 'Translate the user\'s Markdown document into ' + extra + '. Keep every heading, list, table and formatting mark exactly. Return ONLY the translated Markdown.' : PROMPTS[kind];
       aiBusy = true; var dlg = waitDlg();
@@ -782,7 +802,7 @@
         if (kind === 'tasks') return showTasks(OS.ai.parseJSON(t));
         if (kind === 'topics') return applyTopics(OS.ai.parseJSON(t));
         t = stripFence(t); if (!t.trim()) throw new Error('empty');
-        preview(titleTxt, t, truncated && kind !== 'summary', kind === 'summary' ? 'top' : 'edit');
+        preview(titleTxt, t, truncated && kind !== 'summary', kind === 'summary' ? 'top' : 'edit', kind === 'summary' ? null : selR);
       }).catch(function () { aiBusy = false; if (dlg.isConnected) dlg.close(); U.toast(_t('pg.ai.err')); });
     }
     function translateDlg() {
