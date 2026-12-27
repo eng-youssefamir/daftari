@@ -1202,3 +1202,9 @@ body::before { content: ""; position: fixed; inset: -20vmax; z-index: -1; pointe
 .start-b i { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: .8rem; color: #fff; }
 .start-list .done .start-b { opacity: .6; } .start-list .done .start-b i { background: var(--brand); border-color: var(--brand); } .start-list .done .start-b span { text-decoration: line-through; }
 .start-b:hover, .start-b:focus-visible { border-color: var(--brand); outline: none; }
+
+/* widgets: free-plan upgrade card sits below the live widgets */
+.wd-more { position: static; inset: auto; margin-top: 14px; padding: 22px 18px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--paper); }
+.wd-more h2 { font-size: 1.15rem; }
+.pg-tpl-b { position: relative; } .pg-tpl-b .pro-b { position: absolute; top: 8px; inset-inline-end: 8px; }
+.wd-more { text-align: center; }

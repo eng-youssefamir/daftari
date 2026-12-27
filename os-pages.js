@@ -371,11 +371,10 @@
 
   function tplHtml(id) { return clean(md2html(_t('pg.tpl.' + id + '.b')).replace(/<li><\/li>/g, '<li><br></li>'), true); }
   function tplDialog() {
-    if (OS.pro && !OS.pro.can('page')) { OS.pro.gate('page'); return; }
-    var grid = h('div', { class: 'pg-tpl' }), dlg;
+    var grid = h('div', { class: 'pg-tpl' }), dlg, isPro = !OS.pro || OS.pro.is();
     function pick(init) { var p = newPage(init); if (p) { if (dlg) dlg.close(); OS.go('pages/' + p.id); } }
     grid.append(h('button', { type: 'button', class: 'pg-tpl-b', onclick: function () { pick(); } }, h('span', { 'aria-hidden': 'true', text: '＋' }), h('b', { text: _t('pg.blank') })));
-    TPLS.forEach(function (t) { grid.append(h('button', { type: 'button', class: 'pg-tpl-b', onclick: function () { pick({ title: _t('pg.tpl.' + t[0] + '.n'), icon: t[1], html: tplHtml(t[0]) }); } }, h('span', { 'aria-hidden': 'true', text: t[1] }), h('b', { text: _t('pg.tpl.' + t[0] + '.n') }))); });
+    TPLS.forEach(function (t) { grid.append(h('button', { type: 'button', class: 'pg-tpl-b' + (isPro ? '' : ' lock'), onclick: function () { if (!isPro) { if (dlg) dlg.close(); OS.pro.gate('tpl'); return; } pick({ title: _t('pg.tpl.' + t[0] + '.n'), icon: t[1], html: tplHtml(t[0]) }); } }, h('span', { 'aria-hidden': 'true', text: t[1] }), h('b', { text: _t('pg.tpl.' + t[0] + '.n') }), isPro ? null : h('span', { class: 'pro-b', text: 'PRO' }))); });
     dlg = U.modal(_t('pg.tplTitle'), grid, [], { wide: false });
   }
   function trashDialog() {

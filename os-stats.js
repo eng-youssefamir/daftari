@@ -4,7 +4,7 @@
   'use strict';
   var OS = window.OS, U = OS.u, h = U.h, doc = document;
   var base = OS.views.stats, tab = 'overview', off = { week: 0, month: 0, year: 0 };
-  var TABS = ['overview', 'week', 'month', 'year', 'pomo'], LOCKED = ['month', 'year', 'pomo'];
+  var TABS = ['overview', 'week', 'month', 'year', 'pomo'], LOCKED = ['week', 'month', 'year', 'pomo'];
 
   function N(n) { return OS.i18n.num(n); }
   function isoOf(ms) { return U.ymd(new Date(ms)); }
@@ -122,6 +122,11 @@
     root.append(insightsCard(A));
     root.append(reflectCard(S().reviews[ws] || (S().reviews[ws] = {}), ws, we, pws, pwe, 'w', U.addDays(ws, 7)));
   }
+  function weekReflectFree(root) {
+    var ws = U.addDays(U.weekStart(U.today()), off.week * 7), we = U.addDays(ws, 6), pws = U.addDays(ws, -7), pwe = U.addDays(ws, -1);
+    root.append(nav('week', U.nice(ws).replace(/^[^,،]*[,،]\s*/, '') + ' – ' + U.nice(we).replace(/^[^,،]*[,،]\s*/, '')));
+    root.append(reflectCard(S().reviews[ws] || (S().reviews[ws] = {}), ws, we, pws, pwe, 'w', U.addDays(ws, 7)));
+  }
   /* the monthly written review stays free; only the numbers around it are Pro */
   function monthReflectFree(root) {
     var E = monthEdges(off.month), P = monthEdges(off.month - 1), ym = E.from.slice(0, 7);
@@ -213,7 +218,7 @@
     while (root.children.length > 1) root.lastChild.remove();
     root.append(bar);
     if (!pro && LOCKED.indexOf(tab) >= 0) {
-      if (tab === 'month') monthReflectFree(root);
+      if (tab === 'month') monthReflectFree(root); else if (tab === 'week') weekReflectFree(root);
       locked(root, tab === 'pomo' ? 'pomo' : 'stats'); return;
     }
     var A = agg();

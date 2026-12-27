@@ -106,7 +106,7 @@
     var grid = h('div', { class: 'wd-grid' });
     (pro ? c.order.filter(function (k) { return c.on[k]; }) : FREE_W).forEach(function (k) { grid.append(widget(k, c)); });
     if (!pro) {
-      root.append(grid, h('div', { class: 'st-cta wd-cta wd-more' }, h('div', { class: 'pro-logo', 'aria-hidden': 'true', text: '✦' }), h('h2', { text: _t('wd.lockTitle') }), h('p', { class: 'muted', text: _t('wd.lockText') }), h('button', { type: 'button', class: 'btn primary', onclick: function () { OS.pro.paywall('widgets'); } }, '✦ ' + _t('pro.upgrade'))));
+      root.append(grid, h('div', { class: 'wd-more' }, h('div', { class: 'pro-logo', 'aria-hidden': 'true', text: '✦' }), h('h2', { text: _t('wd.lockTitle') }), h('p', { class: 'muted', text: _t('wd.lockText') }), h('button', { type: 'button', class: 'btn primary', onclick: function () { OS.pro.paywall('widgets'); } }, '✦ ' + _t('pro.upgrade'))));
       return;
     }
     if (edit) root.append(editor(c));

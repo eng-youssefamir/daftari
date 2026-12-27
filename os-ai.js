@@ -476,6 +476,7 @@
   }
   /* opts: {text, ids, onDone}. text = unsaved text from the box; ids = saved quick thoughts to organise (and replace) */
   function organizeFlow(opts) {
+    if (OS.pro && !OS.pro.gate('brain')) return;
     var c = cfg(); if (!c || !PROVIDERS[c.provider]) { noKey(); return; }
     var body = h('div'), dlg = U.modal(_t('a.0151'), body, [], { wide: true, noFocus: true }), P = PROVIDERS[c.provider];
     var text = opts.text || '';

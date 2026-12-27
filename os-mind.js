@@ -113,6 +113,7 @@
   }
 
   function open(opts) {
+    if (OS.pro && !OS.pro.gate('mind')) return;
     if (!OS.ai || !OS.ai.ready()) { OS.ai && OS.ai.noKey(); return; }
     var text = (opts && opts.text) || '';
     if (!text && opts && opts.ids) text = opts.ids.map(function (id) { var n = U.byId(OS.S.notes, id); return n ? (n.title ? n.title + ': ' : '') + n.text : ''; }).filter(Boolean).join('\n');
