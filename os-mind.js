@@ -109,11 +109,10 @@
       h('button', { type: 'button', class: 'btn', 'aria-label': '+', onclick: function () { z(0.2); } }, '＋'), h('button', { type: 'button', class: 'btn', 'aria-label': '-', onclick: function () { z(-0.2); } }, '－'),
       h('button', { type: 'button', class: 'btn', onclick: function () { OS.S.notes.unshift({ id: U.uid(), kind: 'note', title: map.title, text: outline(map), at: Date.now() }); OS.save(); U.toast(_t('mm.saved')); } }, '📝 ' + _t('mm.toNote')),
       h('button', { type: 'button', class: 'btn primary', onclick: function () { dlg.close(); toProject(map); } }, '◧ ' + _t('mm.toProject')),
-      h('button', { type: 'button', class: 'btn', onclick: function () { dlPng(map, svg); } }, '⬇ PNG'), h('button', { type: 'button', class: 'btn', onclick: function () { dlSvg(map, svg); } }, '⬇ SVG')), holder);
+      h('button', { type: 'button', class: 'btn', onclick: function () { if (OS.pro && !OS.pro.gate('mind')) return; dlPng(map, svg); } }, '⬇ PNG'), h('button', { type: 'button', class: 'btn', onclick: function () { if (OS.pro && !OS.pro.gate('mind')) return; dlSvg(map, svg); } }, '⬇ SVG')), holder);
   }
 
   function open(opts) {
-    if (OS.pro && !OS.pro.gate('mind')) return;
     if (!OS.ai || !OS.ai.ready()) { OS.ai && OS.ai.noKey(); return; }
     var text = (opts && opts.text) || '';
     if (!text && opts && opts.ids) text = opts.ids.map(function (id) { var n = U.byId(OS.S.notes, id); return n ? (n.title ? n.title + ': ' : '') + n.text : ''; }).filter(Boolean).join('\n');

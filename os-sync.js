@@ -272,7 +272,7 @@
     });
   }
 
-  OS.sync = { legacy: function () { return legacy; }, card: card, signIn: function () { showAuth('in'); }, push: push, user: function () { return sess && sess.user; } };
+  OS.sync = { call: function (path, o) { return token().then(function (t) { o = o || {}; o.token = t; return api(path, o); }); }, legacy: function () { return legacy; }, card: card, signIn: function () { showAuth('in'); }, push: push, user: function () { return sess && sess.user; } };
 
   /* ---------- start ---------- */
   function start() {

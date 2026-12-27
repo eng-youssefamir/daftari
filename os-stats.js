@@ -4,7 +4,7 @@
   'use strict';
   var OS = window.OS, U = OS.u, h = U.h, doc = document;
   var base = OS.views.stats, tab = 'overview', off = { week: 0, month: 0, year: 0 };
-  var TABS = ['overview', 'week', 'month', 'year', 'pomo'];
+  var TABS = ['overview', 'week', 'month', 'year', 'pomo'], LOCKED = ['month', 'year', 'pomo'];
 
   function N(n) { return OS.i18n.num(n); }
   function isoOf(ms) { return U.ymd(new Date(ms)); }
@@ -122,6 +122,12 @@
     root.append(insightsCard(A));
     root.append(reflectCard(S().reviews[ws] || (S().reviews[ws] = {}), ws, we, pws, pwe, 'w', U.addDays(ws, 7)));
   }
+  /* the monthly written review stays free; only the numbers around it are Pro */
+  function monthReflectFree(root) {
+    var E = monthEdges(off.month), P = monthEdges(off.month - 1), ym = E.from.slice(0, 7);
+    root.append(nav('month', OS.i18n.date(E.date, { month: 'long', year: 'numeric' })));
+    root.append(reflectCard(S().monthReviews[ym] || (S().monthReviews[ym] = {}), E.from, E.to, P.from, P.to, 'm'));
+  }
   function monthPane(root, A) {
     var E = monthEdges(off.month), P = monthEdges(off.month - 1), D = A.D;
     root.append(nav('month', OS.i18n.date(E.date, { month: 'long', year: 'numeric' })));
@@ -202,11 +208,14 @@
     var pro = OS.pro && OS.pro.is();
     base(root);
     var bar = h('div', { class: 'st-tabs seg', role: 'tablist' });
-    TABS.forEach(function (k) { bar.append(h('button', { type: 'button', role: 'tab', class: tab === k ? 'on' : '', 'aria-selected': String(tab === k), onclick: function () { tab = k; OS.render(); } }, _t('st.t.' + k), k !== 'overview' && !pro ? h('span', { class: 'pro-b sm', text: 'PRO' }) : null)); });
+    TABS.forEach(function (k) { bar.append(h('button', { type: 'button', role: 'tab', class: tab === k ? 'on' : '', 'aria-selected': String(tab === k), onclick: function () { tab = k; OS.render(); } }, _t('st.t.' + k), LOCKED.indexOf(k) >= 0 && !pro ? h('span', { class: 'pro-b sm', text: 'PRO' }) : null)); });
     if (tab === 'overview') { root.insertBefore(bar, root.children[1] || null); return; }
     while (root.children.length > 1) root.lastChild.remove();
     root.append(bar);
-    if (!pro) { locked(root, tab === 'pomo' ? 'pomo' : 'stats'); return; }
+    if (!pro && LOCKED.indexOf(tab) >= 0) {
+      if (tab === 'month') monthReflectFree(root);
+      locked(root, tab === 'pomo' ? 'pomo' : 'stats'); return;
+    }
     var A = agg();
     ({ week: weekPane, month: monthPane, year: yearPane, pomo: pomoPane }[tab])(root, A);
   };

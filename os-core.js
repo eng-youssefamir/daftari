@@ -248,7 +248,7 @@
     return L.join('\n') + '\n';
   }
   function exportData(kind, o) {
-    if (OS.pro && !OS.pro.gate('export')) return;
+    if (kind === 'md' && OS.pro && !OS.pro.gate('export')) return;
     var st = S.settings;
     if (kind === 'md') download('life-os-' + today() + '.md', toMarkdown(o), 'text/markdown;charset=utf-8');
     else download('life-os-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json');

@@ -8,9 +8,10 @@
   var CFG = {
     packageId: 'io.github.engyoussefamir.daftari',            /* must equal the Android applicationId in twa-manifest.json */
     ids: { yearly: 'daftari_pro_yearly', monthly: 'daftari_pro_monthly', lifetime: 'daftari_pro_lifetime' },   /* product ids you create in Play Console */
-    free: { projects: 2, habits: 3, pages: 5, aiMessages: 3, aiHours: 5 },
+    free: { projects: 3, habits: 6, pages: 12, aiMessages: 8, aiHours: 5, widgets: 3 },
     openOutsidePlay: false,      /* true = the web version is fully unlocked (handy for your own site); false = limits apply everywhere */
     owners: ['eng.youssefamir@gmail.com'],   /* signed-in accounts that always get Pro (the app owner) */
+    serverVerify: false,         /* true after you deploy the verify-play function (see SERVER-VERIFY.md): Pro then follows the verified record in Supabase */
     graceDays: 7,                /* keep Pro this long if Google Play cannot be reached */
     billing: 'https://play.google.com/billing',
     manage: 'https://play.google.com/store/account/subscriptions'
@@ -69,10 +70,26 @@
     try { return new Intl.NumberFormat(OS.i18n.lang, { style: 'currency', currency: d.price.currency }).format(+d.price.value); } catch (e) { return d.price.value + ' ' + d.price.currency; }
   }
   function planOf(itemId) { var k = Object.keys(CFG.ids).filter(function (x) { return CFG.ids[x] === itemId; })[0]; return k || ''; }
+  /* optional server check: Google confirms the purchase, Supabase remembers it, so Pro follows the account and ends on refund or expiry */
+  function serverSend(p) {
+    if (!CFG.serverVerify || !OS.sync || !OS.sync.user || !OS.sync.user() || !p || !p.purchaseToken) return Promise.resolve();
+    return OS.sync.call('/functions/v1/verify-play', { method: 'POST', body: { token: p.purchaseToken, productId: p.itemId } }).catch(function () { /* try again next time */ });
+  }
+  function serverPull() {
+    if (!CFG.serverVerify || !OS.sync || !OS.sync.user || !OS.sync.user()) return Promise.resolve();
+    return OS.sync.call('/rest/v1/pro_entitlements?select=plan,active,expires_at').then(function (rows) {
+      var r = rows && rows[0]; if (!r) return;
+      var live = r.active && (!r.expires_at || Date.parse(r.expires_at) > Date.now());
+      jset(KEY, live ? { on: true, plan: r.plan, at: st().at || Date.now(), checked: Date.now() } : { on: false, plan: '', at: 0, checked: Date.now() });
+      OS.emit && OS.emit('pro');
+    }).catch(function () { /* offline: keep what we have */ });
+  }
   function refresh() {
+    serverPull();
     if (!inPlay()) return Promise.resolve(is());
     return service().then(function (s) { return s.listPurchases(); }).then(function (list) {
       var mine = (list || []).filter(function (p) { return planOf(p.itemId); });
+      mine.forEach(serverSend);
       if (mine.length) {
         var best = mine.filter(function (p) { return planOf(p.itemId) === 'lifetime'; })[0] || mine[0];
         jset(KEY, { on: true, plan: planOf(best.itemId), at: (st().at || Date.now()), checked: Date.now() });
@@ -133,5 +150,6 @@
 
   OS.pro = { owner: owner, is: is, can: can, gate: gate, paywall: paywall, badge: badge, card: card, refresh: refresh, aiCheck: aiCheck, aiUse: aiUse, aiLeftText: aiLeftText, waitText: waitText, config: CFG, inPlay: inPlay, locked: function (k, el) { return el; } };
   refresh();
+  if (OS.on) OS.on('syncstate', function () { if (CFG.serverVerify) serverPull(); });
   doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible' && inPlay()) refresh(); });
 })();

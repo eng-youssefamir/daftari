@@ -476,7 +476,6 @@
   }
   /* opts: {text, ids, onDone}. text = unsaved text from the box; ids = saved quick thoughts to organise (and replace) */
   function organizeFlow(opts) {
-    if (OS.pro && !OS.pro.gate('brain')) return;
     var c = cfg(); if (!c || !PROVIDERS[c.provider]) { noKey(); return; }
     var body = h('div'), dlg = U.modal(_t('a.0151'), body, [], { wide: true, noFocus: true }), P = PROVIDERS[c.provider];
     var text = opts.text || '';
@@ -534,7 +533,8 @@
       body.append(h('p', { class: 'ai-m err', text: e.bad ? _t('a.0175') : errText(e) }), h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: function () { dlg.close(); } }, _t('a.0176'))));
     });
   }
-  function raw(sys, text, o) { var c = cfg(), P = c && PROVIDERS[c.provider]; if (!P) return Promise.reject(new Error('no provider')); return callRetry(P, c, sys, [{ role: 'user', text: String(text).slice(0, 12000) }], [], { max: (o && o.max) || 4096, temp: (o && o.temp) || 0.3 }).then(function (r) { return r.text; }); }
+  function raw(sys, text, o) { var c = cfg(), P = c && PROVIDERS[c.provider]; if (!P) return Promise.reject(new Error('no provider'));
+    if (OS.pro) { var qq = OS.pro.aiCheck(); if (!qq.ok) { OS.pro.paywall('ai'); return Promise.reject(new Error('quota')); } OS.pro.aiUse(); } return callRetry(P, c, sys, [{ role: 'user', text: String(text).slice(0, 12000) }], [], { max: (o && o.max) || 4096, temp: (o && o.temp) || 0.3 }).then(function (r) { return r.text; }); }
   OS.ai = { raw: raw, parseJSON: parseJSON, noKey: noKey, organizeFlow: organizeFlow, ready: function () { var c = cfg(); return !!(c && PROVIDERS[c.provider]); }, label: function () { var c = cfg(); return c && PROVIDERS[c.provider] ? PROVIDERS[c.provider].label.replace(/ \(.*/, '') : ''; } };
 
 

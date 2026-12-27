@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var OS = window.OS, U = OS.u, h = U.h, doc = document, KEY = 'ya-widgets';
-  var ALL = ['clock', 'pomo', 'today', 'habits', 'goals', 'projects', 'week'];
+  var ALL = ['clock', 'pomo', 'today', 'habits', 'goals', 'projects', 'week'], FREE_W = ['clock', 'pomo', 'today'];
   var SIZES = ['s', 'm', 'l'];
   var edit = false;
 
@@ -103,11 +103,10 @@
   OS.views.widgets = function (root) {
     var pro = OS.pro && OS.pro.is(), c = cfg();
     root.append(OS.ui.head(_t('wd.title'), _t('wd.sub'), pro ? [h('button', { type: 'button', class: 'btn' + (edit ? ' primary' : ''), onclick: function () { edit = !edit; OS.render(); } }, edit ? '✓ ' + _t('wd.done') : '⚙ ' + _t('wd.customize'))] : []));
-    var grid = h('div', { class: 'wd-grid' + (pro ? '' : ' wd-locked') });
-    c.order.filter(function (k) { return c.on[k]; }).forEach(function (k) { grid.append(widget(k, c)); });
+    var grid = h('div', { class: 'wd-grid' });
+    (pro ? c.order.filter(function (k) { return c.on[k]; }) : FREE_W).forEach(function (k) { grid.append(widget(k, c)); });
     if (!pro) {
-      root.append(h('div', { class: 'wd-wrap' }, grid, h('div', { class: 'st-cta wd-cta' }, h('div', { class: 'pro-logo', 'aria-hidden': 'true', text: '✦' }), h('h2', { text: _t('wd.lockTitle') }), h('p', { class: 'muted', text: _t('wd.lockText') }), h('button', { type: 'button', class: 'btn primary', onclick: function () { OS.pro.paywall('widgets'); } }, '✦ ' + _t('pro.upgrade')))));
-      grid.setAttribute('aria-hidden', 'true'); grid.querySelectorAll('input,button,a').forEach(function (e) { e.setAttribute('tabindex', '-1'); });
+      root.append(grid, h('div', { class: 'st-cta wd-cta wd-more' }, h('div', { class: 'pro-logo', 'aria-hidden': 'true', text: '✦' }), h('h2', { text: _t('wd.lockTitle') }), h('p', { class: 'muted', text: _t('wd.lockText') }), h('button', { type: 'button', class: 'btn primary', onclick: function () { OS.pro.paywall('widgets'); } }, '✦ ' + _t('pro.upgrade'))));
       return;
     }
     if (edit) root.append(editor(c));
