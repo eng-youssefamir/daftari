@@ -430,9 +430,9 @@
   function editorView(root, p) {
     flush();
     var ed, saved = null, timer = null, state = h('span', { class: 'pg-state', 'aria-live': 'polite', text: _t('pg.saved') }), stats = h('span', { class: 'pg-stats muted' });
-    var wide = lsGet('ya-pg-wide') === '1', pxPending = 0, lastBefore = null;
+    var pxPending = 0, lastBefore = null;
     var tools = h('div', { class: 'pg-tools', role: 'toolbar', 'aria-label': _t('pg.toolbar') });
-    var sheet = h('div', { class: 'pg-sheet' + (wide ? ' wide' : '') });
+    var sheet = h('div', { class: 'pg-sheet' });
 
     function dirty() { state.textContent = _t('pg.saving'); state.classList.add('busy'); clearTimeout(timer); timer = setTimeout(commit, 500); pending = commit; }
     function commit() {
@@ -683,7 +683,6 @@
     ];
     var moreItems = [
       { label: p.pin ? _t('pg.unpin') : _t('pg.pin'), fn: function () { p.pin = !p.pin; OS.save(); U.toast(p.pin ? _t('pg.pinned') : _t('pg.unpinned')); } },
-      { label: wide ? _t('pg.narrow') : _t('pg.wide'), fn: function () { wide = !wide; lsSet('ya-pg-wide', wide ? '1' : '0'); sheet.classList.toggle('wide', wide); } },
       { label: _t('pg.dup'), fn: function () { commit(); var c = newPage({ title: p.title ? p.title + ' (2)' : '', icon: p.icon, html: p.html, topics: (p.topics || []).slice() }); if (c) { OS.go('pages/' + c.id); } } },
       { label: '🗑 ' + _t('pg.delete'), fn: function () { U.confirmBox(_t('pg.confirmDel'), function () { pending = null; clearTimeout(timer); S().pages = pages().filter(function (x) { return x.id !== p.id; }); OS.save(); OS.go('pages'); }); } }
     ];
