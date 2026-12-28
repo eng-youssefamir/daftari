@@ -1913,5 +1913,7 @@
  "st2.pomo": "Prueba una sesión de enfoque",
  "st2.page": "Escribe tu primera página o empieza con una plantilla",
  "st2.ai": "Conecta tu clave de IA (opcional)",
- "pro.r.tpl": "Las plantillas listas son una función Pro. La página en blanco es siempre gratis."
+ "pro.r.tpl": "Las plantillas listas son una función Pro. La página en blanco es siempre gratis.",
+ "bk.local": "Han pasado {age} días desde tu última copia y tus datos solo están en este dispositivo. Si se borran los datos del navegador o de la app no se pueden recuperar. Exporta una copia JSON ahora.",
+ "bk.note": "Sin inicio de sesión ni sincronización, tus datos están solo en este dispositivo. Guarda una copia JSON fuera del dispositivo (Drive o correo) tras cambios importantes, o activa la sincronización."
 };

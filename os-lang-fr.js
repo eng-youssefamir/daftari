@@ -1913,5 +1913,7 @@
  "st2.pomo": "Essayez une session de concentration",
  "st2.page": "Écrivez votre première page ou partez d’un modèle",
  "st2.ai": "Connectez votre clé IA (facultatif)",
- "pro.r.tpl": "Les modèles prêts à l’emploi sont une fonction Pro. La page vierge reste gratuite."
+ "pro.r.tpl": "Les modèles prêts à l’emploi sont une fonction Pro. La page vierge reste gratuite.",
+ "bk.local": "Cela fait {age} jours depuis votre dernière sauvegarde et vos données ne sont que sur cet appareil. Si les données du navigateur ou de l’app sont effacées, elles sont perdues. Exportez une sauvegarde JSON maintenant.",
+ "bk.note": "Sans connexion ni synchronisation, vos données sont uniquement sur cet appareil. Gardez une copie JSON hors de l’appareil (Drive ou e-mail) après les changements importants, ou activez la synchronisation."
 };

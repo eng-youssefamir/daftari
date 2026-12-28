@@ -1913,5 +1913,7 @@
  "st2.pomo": "Experimente uma sessão de foco",
  "st2.page": "Escreva sua primeira página ou comece por um modelo",
  "st2.ai": "Conecte sua chave de IA (opcional)",
- "pro.r.tpl": "Os modelos prontos são um recurso Pro. A página em branco é sempre grátis."
+ "pro.r.tpl": "Os modelos prontos são um recurso Pro. A página em branco é sempre grátis.",
+ "bk.local": "Já se passaram {age} dias desde o último backup e seus dados estão só neste dispositivo. Se os dados do navegador ou do app forem apagados, não dá para recuperá-los. Exporte um backup JSON agora.",
+ "bk.note": "Sem login e sincronização, seus dados ficam só neste dispositivo. Guarde uma cópia JSON fora do aparelho (Drive ou e-mail) após mudanças importantes, ou ative a sincronização."
 };

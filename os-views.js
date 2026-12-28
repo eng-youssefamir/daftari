@@ -122,8 +122,9 @@
   }
   function backupBanner() {
     var st = S().settings, has = S().tasks.length || S().sessions.length || S().notes.length, age = (Date.now() - (st.lastBackup || S().created || Date.now())) / 864e5;
-    if (!has || age < 7) return null;
-    return h('div', { class: 'banner' }, h('span', { text: _t('v.0034',{age:Math.floor(age)}) }), btn(_t('v.0035'), function () { OS.go('settings'); }, 'primary'));
+    var local = !(OS.sync && OS.sync.user && OS.sync.user());
+    if (!has || age < (local ? 3 : 7)) return null;
+    return h('div', { class: 'banner' }, h('span', { text: local ? _t('bk.local', { age: OS.i18n.num(Math.floor(age)) }) : _t('v.0034',{age:Math.floor(age)}) }), btn(_t('v.0035'), function () { OS.go('settings'); }, 'primary'));
   }
   function pickFocus(td) {
     var cur = (S().focus[td] || []).slice(), seen = {}, cands = [];
@@ -1362,6 +1363,7 @@
     root.append(card(_t('v.0593'), h('div', null,
       h('p', { text: _t('v.0594') }),
       h('p', { class: 'muted', text: _t('v.0596',{last:last}) }),
+      (OS.sync && OS.sync.user && OS.sync.user()) ? null : h('p', { class: 'banner', text: _t('bk.note') }),
       h('div', { class: 'row' }, btn(_t('v.0597'), function () { OS.exportData('json'); rerender(); }, 'primary'), btn(_t('exp.md'), function () { OS.exportData('md', { done: incDone.checked, notes: incNotes.checked }); rerender(); }), btn(_t('v.0599'), function () { file.click(); }), btn(_t('v.0600'), function () {
         var rows = [[_t('v.0329'), _t('v.0601'), _t('v.0602'), _t('v.0603'), _t('v.0604')]].concat(S().sessions.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).map(function (x) { var sk = U.byId(S().skills, x.skillId); return [x.date, sk ? sk.name : '', x.minutes, x.note || '', x.src || '']; }));
         var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');

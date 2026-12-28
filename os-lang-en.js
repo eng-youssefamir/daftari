@@ -1913,5 +1913,7 @@
  "st2.pomo": "Try one focus session",
  "st2.page": "Write your first page, or start from a template",
  "st2.ai": "Connect your AI key (optional)",
- "pro.r.tpl": "Ready-made templates are a Pro feature. A blank page is always free."
+ "pro.r.tpl": "Ready-made templates are a Pro feature. A blank page is always free.",
+ "bk.local": "It has been {age} days since your last backup and your data lives on this device only. If browser or app data is cleared it cannot be recovered. Export a JSON backup now.",
+ "bk.note": "Without sign-in and sync, your data is on this device only. Keep a JSON copy off the device (Drive or email) after important changes, or turn on sync."
 };
