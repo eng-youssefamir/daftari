@@ -1915,5 +1915,6 @@
  "st2.ai": "Conecte sua chave de IA (opcional)",
  "pro.r.tpl": "Os modelos prontos são um recurso Pro. A página em branco é sempre grátis.",
  "bk.local": "Já se passaram {age} dias desde o último backup e seus dados estão só neste dispositivo. Se os dados do navegador ou do app forem apagados, não dá para recuperá-los. Exporte um backup JSON agora.",
- "bk.note": "Sem login e sincronização, seus dados ficam só neste dispositivo. Guarde uma cópia JSON fora do aparelho (Drive ou e-mail) após mudanças importantes, ou ative a sincronização."
+ "bk.note": "Sem login e sincronização, seus dados ficam só neste dispositivo. Guarde uma cópia JSON fora do aparelho (Drive ou e-mail) após mudanças importantes, ou ative a sincronização.",
+ "pro.needSignIn": "Entre primeiro para que sua compra seja verificada e vinculada à sua conta."
 };

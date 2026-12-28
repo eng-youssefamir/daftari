@@ -8,7 +8,7 @@
   function remember(e) { var r = recent().filter(function (x) { return x !== e; }); r.unshift(e); try { localStorage.setItem(RK, JSON.stringify(r.slice(0, 24))); } catch (x) { /* ignore */ } }
   function need(l, cb) {
     if (OS.EMOJI_NAMES[l]) return cb();
-    var s = document.createElement('script'); s.src = 'os-emoji-' + l + '.js?v=202612280001'; s.onload = cb; s.onerror = cb; document.head.append(s);
+    var s = document.createElement('script'); s.src = 'os-emoji-' + l + '.js?v=202612280002'; s.onload = cb; s.onerror = cb; document.head.append(s);
   }
   OS.emojiLoaded = function () { };
   var GROUP_ICON = ['😀', '👋', '🐻', '🍔', '✈️', '⚽', '💡', '🔣', '🏁'];

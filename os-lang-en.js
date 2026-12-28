@@ -1915,5 +1915,6 @@
  "st2.ai": "Connect your AI key (optional)",
  "pro.r.tpl": "Ready-made templates are a Pro feature. A blank page is always free.",
  "bk.local": "It has been {age} days since your last backup and your data lives on this device only. If browser or app data is cleared it cannot be recovered. Export a JSON backup now.",
- "bk.note": "Without sign-in and sync, your data is on this device only. Keep a JSON copy off the device (Drive or email) after important changes, or turn on sync."
+ "bk.note": "Without sign-in and sync, your data is on this device only. Keep a JSON copy off the device (Drive or email) after important changes, or turn on sync.",
+ "pro.needSignIn": "Sign in first so your purchase can be verified and tied to your account."
 };

@@ -1915,5 +1915,6 @@
  "st2.ai": "Verbinde deinen KI-Schlüssel (optional)",
  "pro.r.tpl": "Fertige Vorlagen sind eine Pro-Funktion. Die leere Seite bleibt kostenlos.",
  "bk.local": "Dein letztes Backup ist {age} Tage her und deine Daten liegen nur auf diesem Gerät. Werden Browser- oder App-Daten gelöscht, sind sie nicht wiederherstellbar. Exportiere jetzt ein JSON-Backup.",
- "bk.note": "Ohne Anmeldung und Sync liegen deine Daten nur auf diesem Gerät. Bewahre nach wichtigen Änderungen eine JSON-Kopie außerhalb des Geräts auf (Drive oder E-Mail) oder aktiviere den Sync."
+ "bk.note": "Ohne Anmeldung und Sync liegen deine Daten nur auf diesem Gerät. Bewahre nach wichtigen Änderungen eine JSON-Kopie außerhalb des Geräts auf (Drive oder E-Mail) oder aktiviere den Sync.",
+ "pro.needSignIn": "Melde dich zuerst an, damit dein Kauf geprüft und mit deinem Konto verknüpft wird."
 };

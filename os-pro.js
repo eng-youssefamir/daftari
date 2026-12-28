@@ -27,6 +27,7 @@
     if (owner()) return true;
     if (CFG.openOutsidePlay && !inPlay()) return true;
     var s = st(); if (!s.on) return false;
+    if (CFG.serverVerify && !s.srv) return false;   /* strict mode: only a record written after the server's answer counts */
     return (Date.now() - (s.checked || s.at || 0)) < CFG.graceDays * 864e5;
   }
   function S() { return OS.S; }
@@ -75,16 +76,33 @@
     if (!CFG.serverVerify || !OS.sync || !OS.sync.user || !OS.sync.user() || !p || !p.purchaseToken) return Promise.resolve();
     return OS.sync.call('/functions/v1/verify-play', { method: 'POST', body: { token: p.purchaseToken, productId: p.itemId } }).catch(function () { /* try again next time */ });
   }
+  function signed() { return !!(OS.sync && OS.sync.user && OS.sync.user()); }
+  /* serverRecheck: asks the server to look at the purchase it already stores, so a refund or an ended subscription is noticed even when Play no longer lists it */
+  function serverRecheck() {
+    if (!CFG.serverVerify || !signed()) return Promise.resolve();
+    return OS.sync.call('/functions/v1/verify-play', { method: 'POST', body: { recheck: true } }).catch(function () { /* try again next time */ });
+  }
   function serverPull() {
     if (!CFG.serverVerify || !OS.sync || !OS.sync.user || !OS.sync.user()) return Promise.resolve();
     return OS.sync.call('/rest/v1/pro_entitlements?select=plan,active,expires_at').then(function (rows) {
-      var r = rows && rows[0]; if (!r) return;
+      var r = rows && rows[0];
+      if (!r) { jset(KEY, { on: false, plan: '', at: 0, checked: Date.now(), srv: 1 }); OS.emit && OS.emit('pro'); return; }
       var live = r.active && (!r.expires_at || Date.parse(r.expires_at) > Date.now());
-      jset(KEY, live ? { on: true, plan: r.plan, at: st().at || Date.now(), checked: Date.now() } : { on: false, plan: '', at: 0, checked: Date.now() });
+      jset(KEY, live ? { on: true, plan: r.plan, at: st().at || Date.now(), checked: Date.now(), srv: 1 } : { on: false, plan: '', at: 0, checked: Date.now(), srv: 1 });
       OS.emit && OS.emit('pro');
     }).catch(function () { /* offline: keep what we have */ });
   }
+  function ack(list) { list.forEach(function (p) { service().then(function (s2) { return s2.acknowledge(p.purchaseToken, 'onetime'); }).catch(function () { /* already acknowledged */ }); }); }
   function refresh() {
+    if (CFG.serverVerify) {
+      /* strict: Play lists what the user owns, the server asks Google, and only the server's saved answer turns Pro on */
+      if (!signed()) return Promise.resolve(is());
+      if (!inPlay()) return serverPull().then(is);
+      return service().then(function (s) { return s.listPurchases(); }).then(function (list) {
+        var mine = (list || []).filter(function (p) { return planOf(p.itemId); });
+        return Promise.all(mine.length ? mine.map(serverSend) : [serverRecheck()]).then(serverPull).then(function () { if (is()) ack(mine); return is(); });
+      }).catch(function () { return is(); });
+    }
     serverPull();
     if (!inPlay()) return Promise.resolve(is());
     return service().then(function (s) { return s.listPurchases(); }).then(function (list) {
@@ -93,7 +111,7 @@
       if (mine.length) {
         var best = mine.filter(function (p) { return planOf(p.itemId) === 'lifetime'; })[0] || mine[0];
         jset(KEY, { on: true, plan: planOf(best.itemId), at: (st().at || Date.now()), checked: Date.now() });
-        mine.forEach(function (p) { service().then(function (s2) { return s2.acknowledge(p.purchaseToken, 'onetime'); }).catch(function () { /* already acknowledged */ }); });
+        ack(mine);
       } else jset(KEY, { on: false, plan: '', at: 0, checked: Date.now() });
       OS.emit && OS.emit('pro'); return is();
     }).catch(function () { return is(); });
@@ -101,6 +119,7 @@
   function buy(plan) {
     var id = CFG.ids[plan];
     if (!inPlay()) { U.toast(_t('pro.onlyPlay')); return Promise.resolve(false); }
+    if (CFG.serverVerify && !signed()) { U.toast(_t('pro.needSignIn')); try { OS.sync.signIn(); } catch (e) { /* ignore */ } return Promise.resolve(false); }
     return service().then(function () {
       var req = new PaymentRequest([{ supportedMethods: CFG.billing, data: { sku: id } }], { total: { label: 'Total', amount: { currency: 'USD', value: '0' } } });
       return req.show();
