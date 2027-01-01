@@ -28,7 +28,7 @@
     for (var i = 0; i < list.length; i++) { var c = String(list[i] || '').toLowerCase().split('-')[0]; if (LANGS[c]) return c; }
     return FALLBACK;
   }
-  var lang = saved() || detect();
+  var lang = saved() || FALLBACK;   /* a fresh install always starts in English; the user picks another language in Settings */
   var meta = LANGS[lang], loc = meta.loc, dir = meta.dir;
 
   var root = document.documentElement;

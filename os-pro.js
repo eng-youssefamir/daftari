@@ -131,10 +131,10 @@
   }
 
   /* ---------- paywall ---------- */
-  var PERKS = ['pro.p.unlimited', 'pro.p.stats', 'pro.p.pomo', 'pro.p.widgets', 'pro.p.ai', 'pro.p.mind', 'pro.p.pages', 'pro.p.export'];
+  var PERKS = ['pro.p.unlimited', 'pro.p.stats', 'pro.p.pomo', 'pro.p.widgets', 'pro.p.ai', 'pro.p.mind', 'pro.p.pages', 'pro.p.library', 'pro.p.export'];
   function badge() { return h('span', { class: 'pro-b', text: 'PRO' }); }
   function paywall(reason) {
-    var why = { project: _t('pro.r.project', { n: OS.i18n.num(CFG.free.projects) }), habit: _t('pro.r.habit', { n: OS.i18n.num(CFG.free.habits) }), stats: _t('pro.r.stats'), pomo: _t('pro.r.pomo'), widgets: _t('pro.r.widgets'), export: _t('pro.r.export'), tpl: _t('pro.r.tpl'), brain: _t('pro.r.brain'), mind: _t('pro.r.mind'), ai: _t('pro.r.ai'), page: _t('pro.r.page', { n: OS.i18n.num(CFG.free.pages) }), topics: _t('pro.r.topics'), aifmt: _t('pro.r.aifmt') }[reason] || '';
+    var why = { project: _t('pro.r.project', { n: OS.i18n.num(CFG.free.projects) }), habit: _t('pro.r.habit', { n: OS.i18n.num(CFG.free.habits) }), stats: _t('pro.r.stats'), pomo: _t('pro.r.pomo'), widgets: _t('pro.r.widgets'), export: _t('pro.r.export'), tpl: _t('pro.r.tpl'), library: _t('pro.r.library'), brain: _t('pro.r.brain'), mind: _t('pro.r.mind'), ai: _t('pro.r.ai'), page: _t('pro.r.page', { n: OS.i18n.num(CFG.free.pages) }), topics: _t('pro.r.topics'), aifmt: _t('pro.r.aifmt') }[reason] || '';
     var box = h('div', { class: 'pro' }), dlg;
     box.append(h('div', { class: 'pro-hero' }, h('div', { class: 'pro-logo', 'aria-hidden': 'true', text: '✦' }), h('h2', { text: _t('pro.title') }), h('p', { class: 'muted', text: why || _t('pro.sub') })));
     var ul = h('ul', { class: 'pro-perks' }); PERKS.forEach(function (k) { ul.append(h('li', {}, h('i', { 'aria-hidden': 'true', text: '✓' }), h('span', { text: _t(k, { p: OS.i18n.num(CFG.free.projects), h: OS.i18n.num(CFG.free.habits), g: OS.i18n.num(CFG.free.pages) }) }))); });
