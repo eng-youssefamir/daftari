@@ -143,6 +143,8 @@
       x.author = str(x.author).slice(0, 120); x.pages = Math.round(num(x.pages, 0, 0, 20000)); x.current = Math.round(num(x.current, 0, 0, 20000));
       x.status = D.indexOf(x.status) > -1 ? x.status : 'want'; x.format = ['paper', 'ebook', 'audio'].indexOf(x.format) > -1 ? x.format : 'paper';
       x.cover = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(str(x.cover)) && x.cover.length < 90000 ? x.cover : '';
+      x.coverUrl = /^https:\/\/[^\s"'<>]{4,500}$/.test(str(x.coverUrl)) ? x.coverUrl : '';
+      x.qo = Math.round(num(x.qo, 0, 0, 10000000));
       x.desc = str(x.desc).slice(0, 4000); x.rating = Math.round(num(x.rating, 0, 0, 5)); x.fav = !!x.fav;
       x.start = vday(x.start); x.target = vday(x.target); x.end = vday(x.end); x.added = num(x.added, Date.now(), 0); x.upd = num(x.upd, x.added, 0);
       x.genre = (Array.isArray(x.genre) ? x.genre : []).filter(function (t) { return typeof t === 'string' && t.trim(); }).map(function (t) { return t.trim().slice(0, 30); }).filter(function (t, i, a) { return a.indexOf(t) === i; }).slice(0, 8);
