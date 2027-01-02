@@ -120,43 +120,7 @@
       h('div', { class: 'row' }, btn(_t('lib.lock.btn'), function () { OS.pro.paywall('library'); }, 'primary'))));
   }
 
-  /* ---------- calendar date picker (the browser's own date box follows the browser language, not the app's) ---------- */
-  function p2(x) { return (x < 10 ? '0' : '') + x; }
-  function datePick(init, ph0) {
-    var val = init || '', vy, vm, isOpen = false;
-    function setView(s) { var d = s ? U.parse(s) : new Date(); vy = d.getFullYear(); vm = d.getMonth(); }
-    setView(val);
-    var tg = h('button', { type: 'button', class: 'dp-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
-    var panel = h('div', { class: 'dp-panel', hidden: true, role: 'group' });
-    var wrap = h('div', { class: 'dp' }, tg, panel);
-    function label() { tg.replaceChildren(h('span', { text: val ? fd(val) : (ph0 || _t('lib.date.pick')) }), h('i', { 'aria-hidden': 'true', text: '▾' })); tg.classList.toggle('empty', !val); }
-    function set(s, close) { val = s; label(); if (s) setView(s); if (close) toggle(false); else draw(); }
-    function toggle(v) { isOpen = v == null ? !isOpen : v; panel.hidden = !isOpen; tg.setAttribute('aria-expanded', isOpen ? 'true' : 'false'); if (isOpen) { setView(val); draw(); } }
-    function draw() {
-      panel.replaceChildren();
-      var ws = +(S().settings.weekStart || 0), cy = new Date().getFullYear();
-      var ms = h('select', { 'aria-label': _t('lib.date.month') }), ys = h('select', { 'aria-label': _t('lib.date.year') });
-      for (var i = 0; i < 12; i++) { var o = h('option', { value: i, text: OS.i18n.date(new Date(2024, i, 1), { month: 'long' }) }); if (i === vm) o.selected = true; ms.append(o); }
-      for (var y = cy - 80; y <= cy + 10; y++) { var o2 = h('option', { value: y, text: n(y) }); if (y === vy) o2.selected = true; ys.append(o2); }
-      if (vy < cy - 80 || vy > cy + 10) { var o3 = h('option', { value: vy, text: n(vy) }); o3.selected = true; ys.append(o3); }
-      ms.addEventListener('change', function () { vm = +ms.value; draw(); }); ys.addEventListener('change', function () { vy = +ys.value; draw(); });
-      function step(dm) { vm += dm; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); }
-      panel.append(h('div', { class: 'dp-head' }, h('button', { type: 'button', class: 'dp-nav', 'aria-label': _t('lib.date.prev'), onclick: function () { step(-1); } }, h('span', { 'aria-hidden': 'true', text: '‹' })), ms, ys, h('button', { type: 'button', class: 'dp-nav', 'aria-label': _t('lib.date.next'), onclick: function () { step(1); } }, h('span', { 'aria-hidden': 'true', text: '›' }))));
-      var g = h('div', { class: 'dp-grid', role: 'grid' });
-      for (var k = 0; k < 7; k++) g.append(h('small', { class: 'dp-wd', text: OS.i18n.date(new Date(2024, 0, 7 + (ws + k) % 7), { weekday: 'short' }) }));
-      var first = new Date(vy, vm, 1), off = (first.getDay() - ws + 7) % 7, dim = new Date(vy, vm + 1, 0).getDate(), t0 = U.today();
-      for (var e = 0; e < off; e++) g.append(h('span'));
-      for (var d = 1; d <= dim; d++) (function (dd) {
-        var s = vy + '-' + p2(vm + 1) + '-' + p2(dd);
-        g.append(h('button', { type: 'button', class: 'dp-day' + (s === val ? ' sel' : '') + (s === t0 ? ' today' : ''), 'aria-pressed': s === val ? 'true' : 'false', 'aria-label': fd(s), text: n(dd), onclick: function () { set(s, true); } }));
-      })(d);
-      panel.append(g, h('div', { class: 'dp-foot' }, h('button', { type: 'button', class: 'btn ghost', onclick: function () { set(U.today(), true); } }, _t('lib.date.today')), h('button', { type: 'button', class: 'btn ghost', onclick: function () { set('', true); } }, _t('lib.date.clear'))));
-    }
-    tg.addEventListener('click', function () { toggle(); });
-    wrap.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && isOpen) { ev.stopPropagation(); ev.preventDefault(); toggle(false); tg.focus(); } });
-    Object.defineProperty(wrap, 'value', { get: function () { return val; } });
-    label(); return wrap;
-  }
+  var datePick = U.datePick;
 
   /* ---------- add / edit ---------- */
   function editDialog(b) {
@@ -191,7 +155,7 @@
       fld(_t('lib.f.genre'), inp('genre', 'text', (X.genre || []).join(', ')), true),
       h('div', { class: 'fld full' }, h('span', { text: _t('lib.f.cover') }), h('div', { class: 'lib-cvrow' }, prev, h('div', { class: 'row' }, btn(_t('lib.f.coverPick'), function () { fileIn.click(); }), btn(_t('lib.f.coverDel'), function () { cover = ''; coverUrl = ''; urlIn.value = ''; drawPrev(); }, 'ghost')), fileIn),
         h('div', { class: 'lib-urlrow' }, urlIn, btn(_t('lib.f.coverUse'), useUrl)), h('small', { class: 'muted', text: _t('lib.f.coverHint') })),
-      h('div', { class: 'fld full' }, h('div', { class: 'lib-dlab' }, h('span', { text: _t('lib.f.desc') }), btn('✨ ' + _t('lib.ai.desc'), function () { aiDesc(f); }, 'ghost mini-b')), (function () { var t = h('textarea', { rows: 4, dir: 'auto', maxlength: '4000' }); t.value = X.desc || ''; f.desc = t; return t; })()));
+      h('div', { class: 'fld full' }, h('div', { class: 'lib-dlab' }, h('span', { text: _t('lib.f.desc') }), (f.aiBtn = btn('✨ ' + _t('lib.ai.desc'), function () { aiDesc(f); }, 'ghost mini-b'))), (function () { var t = h('textarea', { rows: 4, dir: 'auto', maxlength: '4000' }); t.value = X.desc || ''; f.desc = t; return t; })(), (f.aiStat = h('div', { class: 'lib-status', hidden: true, role: 'status', 'aria-live': 'polite' }))));
     drawPrev(); f.title.addEventListener('input', function () { if (!cover) drawPrev(); });
     function save() {
       var title = f.title.value.trim(); if (!title) { U.toast(_t('lib.needTitle')); f.title.focus(); return false; }
@@ -534,14 +498,33 @@
     var sys = sysBase() + 'You are discussing one book with the reader: «' + b.title + '»' + (b.author ? ' by ' + b.author : '') + '. If you do not recognise this book well, say so honestly and work from the reader\'s notes. ' + (b.status === 'reading' && b.pages ? 'The reader is at page ' + b.current + ' of ' + b.pages + ': do not reveal plot beyond that point unless asked. ' : '') + 'Use the reader\'s own notes and quotes when relevant.\n\nBOOK:\n' + bookContext(b);
     aiChat(b.title, sys, [[_t('lib.ai.b.ideas'), _t('lib.ai.q.ideas')], [_t('lib.ai.b.questions'), _t('lib.ai.q.questions')], [_t('lib.ai.b.quiz'), _t('lib.ai.q.quiz')], [_t('lib.ai.b.notes'), _t('lib.ai.q.notes')], [_t('lib.ai.b.similar'), _t('lib.ai.q.similar')]], _t('lib.ai.bookSub'));
   }
+  function stat(f, kind, text, retry) {
+    var e = f.aiStat; if (!e) return;
+    e.replaceChildren(); e.hidden = !kind; e.className = 'lib-status ' + (kind || '');
+    if (kind === 'work') e.append(h('span', { class: 'lib-spin', 'aria-hidden': 'true' }));
+    e.append(h('span', { text: text || '' }));
+    if (retry) e.append(btn(_t('lib.ai.retry'), retry));
+  }
   function aiDesc(f) {
-    var t = f.title.value.trim(); if (!t) { U.toast(_t('lib.needTitle')); return; } if (!aiReady()) return;
-    var sys = 'You write neutral book blurbs. Write 2 to 4 sentences in ' + (LANGN[OS.i18n.lang] || 'English') + ' describing what the book is about, without spoilers, as plain text. If you do not clearly recognise this exact book, answer with the single word UNKNOWN and nothing else.';
-    U.toast(_t('lib.ai.thinking'));
-    OS.ai.raw(sys, 'Title: ' + t + (f.author.value.trim() ? '\nAuthor: ' + f.author.value.trim() : ''), { max: 400, temp: 0.3 }).then(function (r) {
-      r = String(r || '').trim(); if (!r || /^UNKNOWN\b/i.test(r)) { U.toast(_t('lib.ai.unknown')); return; }
-      f.desc.value = r.slice(0, 1200); U.toast(_t('lib.ai.descNote'));
-    }).catch(function (e) { if (e && e.message === 'no provider') OS.ai.noKey(); else if (!e || e.message !== 'quota') U.toast(_t('lib.ai.err')); });
+    if (f.busy) return;
+    var t = f.title.value.trim(); if (!t) { stat(f, 'bad', _t('lib.needTitle')); f.title.focus(); return; } if (!aiReady()) return;
+    var sys = 'Describe the book in 2 or 3 short sentences in ' + (LANGN[OS.i18n.lang] || 'English') + ', as plain text, without spoilers. If you do not clearly know this exact book, reply with only the word UNKNOWN.';
+    var au = f.author.value.trim(), b0 = f.aiBtn, t0 = Date.now(), tick;
+    f.busy = true; if (b0) b0.disabled = true;
+    function tickMsg() { stat(f, 'work', _t('lib.ai.writing') + ' ' + Math.floor((Date.now() - t0) / 1000) + 's'); }
+    tickMsg(); tick = setInterval(tickMsg, 1000);
+    function done() { clearInterval(tick); f.busy = false; if (b0) b0.disabled = false; }
+    OS.ai.raw(sys, 'Title: ' + t + (au ? '\nAuthor: ' + au : ''), { max: 700, temp: 0.2, fast: true, timeout: 22000, strict: true }).then(function (r) {
+      done(); r = String(r || '').trim();
+      if (/^UNKNOWN\b/i.test(r)) { stat(f, 'bad', _t('lib.ai.unknown')); return; }
+      f.desc.value = r.slice(0, 1200); stat(f, 'good', _t('lib.ai.descNote'));
+    }).catch(function (e) {
+      done();
+      if (e && e.message === 'no provider') { stat(f, null); OS.ai.noKey(); return; }
+      if (e && e.message === 'quota') { stat(f, null); return; }
+      var slow = e && (e.timeout || e.message === 'timeout');
+      stat(f, 'bad', slow ? _t('lib.ai.slow') : _t('lib.ai.err'), function () { aiDesc(f); });
+    });
   }
 
   /* ---------- route ---------- */

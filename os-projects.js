@@ -83,6 +83,7 @@
     return { k: k, st: st, left: left, v: v, fin: fin };
   }
   function nextTask(p) {
+    var nx = U.nextOf(p.id); if (nx) return nx;
     var open = tasksOf(p).filter(function (t) { return t.status !== 'done'; });
     open.sort(function (a, b) { return ((a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : 0) || (b.prio || 0) - (a.prio || 0); });
     return open[0] || null;
@@ -122,15 +123,20 @@
   function settingsCard(p) {
     var sSel = h('select', { class: 'pp-chip st-' + p.status, 'aria-label': _t('pp.status') }); STATUS.forEach(function (k) { sSel.append(h('option', { value: k, text: _t('pp.st.' + k) })); }); sSel.value = p.status;
     sSel.addEventListener('change', function () { p.status = sSel.value; save(); again(); });
-    var due = h('input', { type: 'date', dir: 'ltr', value: p.due || '', class: 'pp-chip', 'aria-label': _t('pp.due') });
-    due.addEventListener('change', function () { p.due = due.value; save(); again(); });
+    var due = U.datePick(p.due || '', _t('pp.due'), function (v) { p.due = v; save(); again(); });
     var rem = h('select', { class: 'pp-chip', 'aria-label': _t('rm.field') }); U.remindOptions().forEach(function (o) { rem.append(h('option', { value: o[0], text: '🔔 ' + o[1] })); }); rem.value = String(p.remind == null ? -1 : p.remind);
     rem.addEventListener('change', function () { p.remind = +rem.value; save(); });
     var area = h('select', { class: 'pp-chip', 'aria-label': _t('v.0131') }); U.areaOptions().forEach(function (o) { area.append(h('option', { value: o[0], text: o[1] })); }); area.value = p.areaId || '';
     area.addEventListener('change', function () { p.areaId = area.value; tasksOf(p).forEach(function (t) { t.areaId = p.areaId; }); save(); });
     var cols = h('span', { class: 'pp-cols', role: 'group', 'aria-label': _t('v.0132') }); U.AREA_COLORS.forEach(function (c) { cols.append(h('button', { type: 'button', class: 'pp-col' + (p.color === c ? ' on' : ''), style: { background: c }, 'aria-label': c, onclick: function () { p.color = c; save(); again(); } })); });
     var del = h('button', { type: 'button', class: 'btn danger', onclick: function () { U.confirmBox(_t('pp.delProj'), function () { S().tasks = S().tasks.filter(function (t) { return t.projectId !== p.id; }); S().projects.splice(S().projects.indexOf(p), 1); save(); OS.go('projects'); }); } }, _t('pp.delete'));
-    return h('details', { class: 'pp-set card' }, h('summary', { text: _t('pp.customize') }), h('div', { class: 'pp-meta' }, sSel, due, rem, area), cols, del);
+    var sf = h('select', { class: 'pp-chip', 'aria-label': _t('pp.surface') }); ['next', 'all', 'none'].forEach(function (k) { sf.append(h('option', { value: k, text: _t('pp.sf.' + k) })); }); sf.value = p.surface || 'next';
+    sf.addEventListener('change', function () { p.surface = sf.value; save(); again(); });
+    var pth = h('input', { type: 'checkbox', 'aria-label': _t('pp.path') }); pth.checked = !!p.path;
+    pth.addEventListener('change', function () { p.path = pth.checked; save(); again(); });
+    var sfBox = h('div', { class: 'pp-sf' }, h('label', { class: 'pp-sfl' }, h('span', { text: _t('pp.surface') }), sf), h('small', { class: 'muted', text: _t('pp.sf.hint') }),
+      h('label', { class: 'pp-sfl chk' }, pth, h('span', { text: _t('pp.path') })), h('small', { class: 'muted', text: _t('pp.path.hint') }));
+    return h('details', { class: 'pp-set card' }, h('summary', { text: _t('pp.customize') }), h('div', { class: 'pp-meta' }, sSel, due, rem, area), sfBox, cols, del);
   }
 
   /* ---------- tasks ---------- */
@@ -159,6 +165,7 @@
     });
     var row = h('div', { class: 'pp-t' + (t.status === 'done' ? ' done' : '') + (sub ? ' sub' : ''), 'data-tid': t.id }, cb, inp, h('span', { class: 'pp-chips' }, chips(t)),
       sub ? null : h('button', { type: 'button', class: 'mini pp-exp', 'aria-expanded': String(exp), title: _t('pp.details'), onclick: function () { openTasks[t.id] = !exp; again(); } }, (ks.length ? N(st.d) + '/' + N(st.n) + ' ' : '') + (exp ? '▾' : '▸')),
+      sub ? null : h('button', { type: 'button', class: 'mini pp-pin-b' + (t.pin ? ' on' : ''), 'aria-pressed': String(!!t.pin), 'aria-label': _t(t.pin ? 'pp.taskUnpin' : 'pp.taskPin'), title: _t(t.pin ? 'pp.taskUnpin' : 'pp.taskPin'), onclick: function () { U.togglePin(t); again(); } }, '📌'),
       sub ? null : h('button', { type: 'button', class: 'mini', 'aria-label': _t('pp.focus'), title: _t('pp.focus'), onclick: function () { OS.pomo.focusTask(t); } }, '▶'),
       h('button', { type: 'button', class: 'mini', 'aria-label': _t('pp.edit'), title: _t('pp.edit'), onclick: function () { U.editTask(t); } }, '⋯'));
     var wrap = h('div', { class: 'pp-tw' }, row);
@@ -181,18 +188,21 @@
     }
     return wrap;
   }
+  var peek = {};
   function section(p, ph, i) {
     var all = topLevel(p), list = inPhase(p, ph, all), full = list.concat([].concat.apply([], list.map(function (t) { return kids(p, t); }))), st = stats(full);
     var shown = list.filter(function (t) { return matches(t) || kids(p, t).some(matches); });
     if (!ph && !shown.length && phases(p).length && !search && filter === 'all' && !list.length) return null;
     var name = ph ? h('input', { type: 'text', class: 'pp-sn', dir: 'auto', value: ph.text, placeholder: _t('pp.sectionPh'), 'aria-label': _t('pp.sectionPh') }) : h('b', { class: 'pp-sn', text: _t('pp.tasks') });
     if (ph) { name.addEventListener('change', function () { ph.text = name.value.trim(); save(); }); if (focusId === ph.id) { setTimeout(function () { name.focus(); }, 30); focusId = null; } }
-    var isOpen = !ph || ph.open !== false;
+    var cur = p.path ? U.curPhase(p) : null, locked = !!(ph && p.path && ph.id !== cur && st.n), isDoneSec = locked && st.pct >= 100;
+    var isOpen = !ph || (locked ? !!peek[ph.id] : ph.open !== false);
     var head = h('div', { class: 'pp-sh' },
-      ph ? h('button', { type: 'button', class: 'pp-fold', 'aria-expanded': String(isOpen), 'aria-label': _t('pp.fold'), onclick: function () { ph.open = !isOpen; save(); again(); } }, isOpen ? '▾' : '▸') : null,
+      ph ? h('button', { type: 'button', class: 'pp-fold', 'aria-expanded': String(isOpen), 'aria-label': _t('pp.fold'), onclick: function () { if (locked) peek[ph.id] = !isOpen; else { ph.open = !isOpen; save(); } again(); } }, isOpen ? '▾' : '▸') : null,
+      locked ? h('span', { class: 'pp-lock', title: _t(isDoneSec ? 'pp.stDone' : 'pp.stLocked'), text: isDoneSec ? '✓' : '🔒' }) : (ph && p.path && ph.id === cur ? h('span', { class: 'pp-cur', text: _t('pp.stCurrent') }) : null),
       name, h('span', { class: 'pp-sc muted', text: st.n ? N(st.d) + '/' + N(st.n) : '' }), st.n ? h('span', { class: 'pp-sb' }, h('i', { style: { width: st.pct + '%' } })) : null,
       ph ? ctl(p.items, i, function () { U.confirmBox(_t('pp.delSec'), function () { tasksOf(p).forEach(function (t) { if (t.phaseId === ph.id) t.phaseId = ''; }); p.items.splice(i, 1); save(); again(); }); }) : null);
-    var box = h('section', { class: 'pp-sec' }, head);
+    var box = h('section', { class: 'pp-sec' + (locked ? ' locked' : '') }, head);
     if (isOpen) {
       shown.forEach(function (t) { box.append(taskRow(p, t, false)); });
       box.append(quick(_t('pp.addTask'), function (title, q) { var nt = makeTask(p, { title: title, phaseId: ph ? ph.id : '', date: q.date, time: q.time, prio: q.prio }); if (nt) { focusId = 'add:' + (ph ? ph.id : 'root'); again(); } }, 'pp-addtask'));
@@ -236,6 +246,24 @@
     if (!wrap.children.length) wrap.append(h('p', { class: 'empty', text: _t('pp.w.empty') }));
     return wrap;
   }
+  /* paste an outline: "# stage", then one task per line, indented lines are its steps */
+  function outlineDialog(p) {
+    var ta = h('textarea', { rows: 10, dir: 'auto', class: 'pp-outline', placeholder: _t('pp.outline.ph'), 'aria-label': _t('pp.outline') });
+    U.modal(_t('pp.outline'), h('div', null, h('p', { class: 'muted', text: _t('pp.outline.help') }), ta), [{ label: _t('pp.outline.add'), cls: 'primary', fn: function () {
+      var lines = ta.value.split('\n'), ph = null, last = null, n = 0;
+      lines.forEach(function (raw) {
+        if (!raw.trim()) return;
+        var sub = /^\s+\S/.test(raw) && last, txt = raw.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '').trim();
+        if (/^#+\s*/.test(raw.trim())) { var nm = raw.trim().replace(/^#+\s*/, '').slice(0, 120); if (!nm) return; ph = { id: U.uid(), type: 'phase', text: nm, open: true }; p.items.push(ph); last = null; return; }
+        if (!txt) return;
+        var t = makeTask(p, { title: txt.slice(0, 200), phaseId: ph ? ph.id : '', parentId: sub ? last.id : '' });
+        if (t) { n++; if (!sub) last = t; }
+      });
+      if (!n && !ph) { U.toast(_t('pp.outline.empty')); return false; }
+      if (p.items.filter(function (i) { return i.type === 'phase'; }).length > 1 && !p.path) p.path = true;
+      save(); U.toast(_t('pp.outline.done', { n: N(n) })); again();
+    } }], { wide: true });
+  }
   function workLens(p) {
     var box = h('div', { class: 'pp-body' }), v = p.view || 'list';
     var bar = h('div', { class: 'pp-bar' });
@@ -245,7 +273,8 @@
     [['all', _t('pp.f.all')], ['open', _t('pp.f.open')], ['late', _t('pp.f.late')], ['done', _t('pp.f.done')]].forEach(function (x) { fl.append(h('button', { type: 'button', class: filter === x[0] ? 'on' : '', 'aria-pressed': String(filter === x[0]), onclick: function () { filter = x[0]; again(); } }, x[1])); });
     var q = h('input', { type: 'search', class: 'pp-find', dir: 'auto', value: search, placeholder: _t('pp.find'), 'aria-label': _t('pp.find') });
     q.addEventListener('input', function () { search = q.value.trim().toLowerCase(); var pos = q.selectionStart; again(); setTimeout(function () { var n = doc.querySelector('.pp-find'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } }, 0); });
-    bar.append(seg, fl, q); box.append(bar);
+    var imp = h('button', { type: 'button', class: 'btn', onclick: function () { outlineDialog(p); } }, '⇪ ' + _t('pp.outline'));
+    bar.append(seg, fl, q, imp); box.append(bar);
     if (v === 'board') box.append(boardView(p));
     else if (v === 'week') { box.append(quick(_t('pp.addTask'), function (title, qq) { makeTask(p, { title: title, date: qq.date, time: qq.time, prio: qq.prio }); again(); }, 'pp-sec pp-topadd'), weekView(p)); }
     else {

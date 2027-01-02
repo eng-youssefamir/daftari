@@ -1310,3 +1310,45 @@ body::before { content: ""; position: fixed; inset: -20vmax; z-index: -1; pointe
 .lib-aiin { display: flex; gap: 8px; align-items: flex-end; } .lib-aiin textarea { flex: 1; min-width: 0; }
 .lib-ailog .ai-m { max-width: 92%; padding: 8px 12px; border-radius: 12px; background: var(--paper2); line-height: 1.7; } .lib-ailog .ai-m.u { align-self: flex-end; background: color-mix(in srgb, var(--accent) 16%, transparent); } .lib-ailog .ai-m.err { color: var(--bad); }
 .lib-ailog .ai-m p { margin: 0 0 6px; } .lib-ailog .ai-m ul { margin: 4px 0; padding-inline-start: 20px; }
+
+/* messages: top layer, high contrast, readable size; above dialogs */
+.toast { position: fixed; inset: auto; margin: 0; bottom: 24px; inset-inline: 0; width: max-content; max-width: min(560px, calc(100vw - 28px)); margin-inline: auto; padding: 14px 20px; border-radius: 14px; background: #10151c; color: #fff; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 14px 40px rgba(0,0,0,.55); font-size: 1rem; font-weight: 600; line-height: 1.7; text-align: start; z-index: 1000; cursor: pointer; overflow: visible; }
+html[data-theme="light"] .toast, :root[data-theme="light"] .toast { background: #1b232d; color: #fff; }
+.toast[hidden] { display: none; }
+.toast:popover-open { animation: toastin .18s ease-out; }
+@keyframes toastin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast:popover-open { animation: none; } }
+.lib-status { margin-top: 6px; padding: 10px 12px; border-radius: 10px; font-size: .92rem; line-height: 1.7; border: 1px solid var(--line); background: var(--paper2); }
+.lib-status.work { border-color: var(--accent); } .lib-status.good { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); } .lib-status.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.lib-status .btn { margin-inline-start: 8px; min-height: 32px; padding: 3px 10px; }
+.lib-spin { display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; vertical-align: -2px; animation: libspin .8s linear infinite; }
+@keyframes libspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lib-spin { animation-duration: 2.4s; } }
+
+/* ---- goals, habits, project paths (Package 24) ---- */
+.gl-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.gl { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; }
+.gl-top { display: flex; gap: 12px; align-items: flex-start; }
+.gl-ring { width: 64px; height: 64px; flex: none; } .gl-rb { fill: none; stroke: var(--line); stroke-width: 6; } .gl-rf { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .5s; } .gl-rt { font-size: 18px; font-weight: 700; fill: var(--ink); }
+.gl-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .gl-tt h3 { margin: 0; overflow-wrap: anywhere; } .gl-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gl.done .gl-tt h3 { text-decoration: line-through; opacity: .7; }
+.gl-next { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: var(--paper2); } .gl-next.none { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); }
+.gl-nr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .gl-nr b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gl-ms { display: flex; flex-direction: column; gap: 4px; } .gl-m { display: flex; gap: 8px; align-items: center; } .gl-m span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .gl-m.done span { text-decoration: line-through; color: var(--muted); }
+.gl-add input { width: 100%; min-height: 38px; }
+.hb-stats { margin-bottom: 12px; }
+.hb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
+.hb-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); min-width: 0; } .hb-card.done { border-color: var(--good); }
+.hb-h { display: flex; gap: 12px; align-items: center; } .hb-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .hb-t b { overflow-wrap: anywhere; } .hb-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.hb-tick { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 2px solid var(--line); background: var(--paper2); color: var(--on-accent); font-size: 1.2rem; cursor: pointer; } .hb-tick.on { background: var(--good); border-color: var(--good); }
+.hb-days { display: flex; flex-wrap: wrap; gap: 4px; } .hb-days .hbox { width: 26px; height: 28px; font-size: .68rem; color: var(--muted); } .hb-days .hbox.on { color: var(--on-accent); }
+.hb-f { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; }
+.pp-lock, .pp-cur { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--paper2); border: 1px solid var(--line); white-space: nowrap; } .pp-cur { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.pp-sec.locked { opacity: .72; }
+.pp-pin-b { opacity: .45; } .pp-pin-b.on { opacity: 1; background: var(--paper2); }
+.pp-sf { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; } .pp-sfl { display: flex; flex-direction: column; gap: 4px; } .pp-sfl.chk { flex-direction: row; align-items: center; gap: 8px; }
+.pp-outline { width: 100%; min-height: 200px; font-family: inherit; }
+.pp-meta .dp { min-width: 190px; } .pp-meta .dp-panel { position: absolute; z-index: 20; min-width: 270px; inset-inline-start: 0; }
+.tk-hid { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.field .dp, .fld .dp { width: 100%; }
+@media (max-width: 700px) { .toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 12px); } }

@@ -60,6 +60,7 @@
   function goalPct(g) {
     if (g.type === 'skill') { var t = (g.targetHours || 0) * 60; return t ? U.skillMinutes(g.skillId) / t * 100 : 0; }
     if (g.type === 'project') { var ts = S().tasks.filter(function (x) { return x.projectId === g.projectId; }); return ts.length ? ts.filter(function (x) { return x.status === 'done'; }).length / ts.length * 100 : 0; }
+    if (g.ms && g.ms.length) return g.ms.filter(function (m) { return m.done; }).length / g.ms.length * 100;
     return g.progress || 0;
   }
   W.goals = function () {

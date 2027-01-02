@@ -113,7 +113,7 @@
   var FIX = {
     areas: function (x) { x.name = str(x.name) || _t('c.0047'); x.color = typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? x.color : AREA_COLORS[9]; x.score = num(x.score, 5, 0, 10); return x; },
     projects: function (x) { x.name = str(x.name) || _t('c.0048'); x.desc = str(x.desc); x.areaId = str(x.areaId); x.color = str(x.color);
-      x.icon = str(x.icon).slice(0, 8); x.status = ['active', 'paused', 'done'].indexOf(x.status) > -1 ? x.status : 'active'; x.due = vday(x.due); x.remind = num(x.remind, -1, -2, 43200); x.view = ['list', 'board', 'week'].indexOf(x.view) > -1 ? x.view : 'list'; x.at = num(x.at, 0, 0);
+      x.icon = str(x.icon).slice(0, 8); x.status = ['active', 'paused', 'done'].indexOf(x.status) > -1 ? x.status : 'active'; x.due = vday(x.due); x.remind = num(x.remind, -1, -2, 43200); x.view = ['list', 'board', 'week'].indexOf(x.view) > -1 ? x.view : 'list'; x.surface = ['next', 'all', 'none'].indexOf(x.surface) > -1 ? x.surface : 'next'; x.path = !!x.path; x.at = num(x.at, 0, 0);
       x.notes = (Array.isArray(x.notes) ? x.notes : []).filter(function (i) { return i && typeof i === 'object'; }).slice(0, 300).map(function (i) { return { id: str(i.id) || uid(), title: str(i.title).slice(0, 200), text: str(i.text).slice(0, 50000), at: num(i.at, Date.now(), 0), pin: !!i.pin, color: str(i.color).slice(0, 9) }; });
       x.log = (Array.isArray(x.log) ? x.log : []).filter(function (i) { return i && typeof i === 'object'; }).slice(-1000).map(function (i) { return { id: str(i.id) || uid(), at: num(i.at, Date.now(), 0), text: str(i.text).slice(0, 5000), tone: ['good', 'risk', 'block'].indexOf(i.tone) > -1 ? i.tone : '' }; });
       x.links = (Array.isArray(x.links) ? x.links : []).filter(function (i) { return i && typeof i === 'object' && /^https?:\/\//i.test(str(i.url)); }).slice(0, 200).map(function (i) { return { id: str(i.id) || uid(), title: str(i.title).slice(0, 200), url: str(i.url).slice(0, 2000) }; });
@@ -122,11 +122,11 @@
     skills: function (x) { x.name = str(x.name) || _t('c.0049'); x.areaId = str(x.areaId); x.target = num(x.target, 0, 0); x.level = num(x.level, 0, 0); return x; },
     tasks: function (x) {
       x.title = str(x.title) || _t('c.0050'); x.date = vday(x.date); x.time = str(x.time); x.repeat = str(x.repeat, 'none') || 'none'; x.status = str(x.status, 'todo') || 'todo';
-      x.prio = num(x.prio, 0, 0, 2); x.remind = num(x.remind, -1, -2, 43200); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.phaseId = str(x.phaseId); x.parentId = str(x.parentId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0);
+      x.prio = num(x.prio, 0, 0, 2); x.remind = num(x.remind, -1, -2, 43200); x.est = num(x.est, 0, 0); x.areaId = str(x.areaId); x.projectId = str(x.projectId); x.phaseId = str(x.phaseId); x.parentId = str(x.parentId); x.notes = str(x.notes); x.doneAt = num(x.doneAt, 0, 0); x.pin = !!x.pin;
       if (x.doneDates !== undefined) x.doneDates = Array.isArray(x.doneDates) ? x.doneDates.filter(function (v) { return typeof v === 'string'; }) : [];
       return x;
     },
-    habits: function (x) { x.name = str(x.name) || _t('c.0051'); x.remindAt = /^\d{2}:\d{2}$/.test(str(x.remindAt)) ? x.remindAt : ''; x.areaId = str(x.areaId); x.target = num(x.target, 7, 1, 7); if (!isObj(x.log)) x.log = {}; return x; },
+    habits: function (x) { x.name = str(x.name) || _t('c.0051'); x.remindAt = /^\d{2}:\d{2}$/.test(str(x.remindAt)) ? x.remindAt : ''; x.areaId = str(x.areaId); x.target = num(x.target, 7, 1, 7); x.when = ['any', 'morning', 'afternoon', 'evening'].indexOf(x.when) > -1 ? x.when : 'any'; if (!isObj(x.log)) x.log = {}; return x; },
     sessions: function (x) {
       x.date = vday(x.date); x.minutes = num(x.minutes, -1, 0, 1440); if (!x.date || x.minutes < 0) return null;
       x.skillId = str(x.skillId); x.taskId = str(x.taskId); x.note = str(x.note); x.src = str(x.src); x.at = num(x.at, 0, 0); return x;
@@ -159,7 +159,9 @@
     },
     goals: function (x) {
       x.title = str(x.title) || _t('c.0053'); x.type = str(x.type, 'manual') || 'manual'; x.areaId = str(x.areaId); x.deadline = vday(x.deadline); x.progress = num(x.progress, 0, 0, 100);
-      x.targetHours = num(x.targetHours, 50, 0); x.skillId = str(x.skillId); x.projectId = str(x.projectId); return x;
+      x.targetHours = num(x.targetHours, 50, 0); x.skillId = str(x.skillId); x.projectId = str(x.projectId);
+      x.ms = (Array.isArray(x.ms) ? x.ms : []).filter(function (i) { return i && typeof i === 'object' && str(i.t); }).slice(0, 100).map(function (i) { return { id: str(i.id) || uid(), t: str(i.t).slice(0, 120), done: !!i.done }; });
+      return x;
     },
     events: function (x) { x.title = str(x.title) || _t('c.0054'); x.time = /^\d{2}:\d{2}$/.test(str(x.time)) ? x.time : ''; x.remind = num(x.remind, -1, -2, 43200); x.date = vday(x.date); return x.date ? x : null; }
   };
@@ -532,11 +534,51 @@
     }
     save();
   }
-  function tasksOn(ds) { return S.tasks.filter(function (t) { return occurs(t, ds); }).sort(byTime); }
+  /* Project tasks and the day views: a project shows only its next step (the nearest in time), the steps you pinned, or everything, as you choose */
+  function nextMap() {
+    var best = {}, idx = {}, ids = {}, cur = {};
+    S.tasks.forEach(function (t, i) { ids[t.id] = 1; idx[t.id] = i; });
+    S.projects.forEach(function (p) { if (p.path) cur[p.id] = curPhaseOf(p); });
+    S.tasks.forEach(function (t) {
+      if (!t.projectId || t.status === 'done' || isRep(t) || (t.parentId && ids[t.parentId])) return;
+      if (cur[t.projectId] && t.phaseId && t.phaseId !== cur[t.projectId] && (S.projects.filter(function (p) { return p.id === t.projectId; })[0].items || []).some(function (i) { return i.id === t.phaseId; })) return;
+      var b = best[t.projectId];
+      if (!b || cmpNext(t, b, idx) < 0) best[t.projectId] = t;
+    });
+    return best;
+  }
+  /* path mode: only the first stage that still has open steps is "current" */
+  function curPhaseOf(p) {
+    var phs = (p.items || []).filter(function (i) { return i.type === 'phase'; });
+    for (var i = 0; i < phs.length; i++) if (S.tasks.some(function (t) { return t.projectId === p.id && t.phaseId === phs[i].id && !t.parentId && t.status !== 'done'; })) return phs[i].id;
+    return '';
+  }
+  function cmpNext(a, b, idx) { return (a.date || '9999').localeCompare(b.date || '9999') || (b.prio || 0) - (a.prio || 0) || idx[a.id] - idx[b.id]; }
+  function nextOf(pid) { return nextMap()[pid] || null; }
+  function surfacedWith(t, nm, pm) {
+    if (!t.projectId || t.status === 'done' && !isRep(t)) return true;
+    var p = pm[t.projectId]; if (!p) return true;
+    if (t.pin) return true;
+    var m = p.surface || 'next';
+    if (m === 'all') return true;
+    if (p.status && p.status !== 'active') return false;
+    if (m === 'none') return false;
+    if (isRep(t)) return true;
+    return nm[t.projectId] === t;
+  }
+  function surfaced(t) { var pm = {}; S.projects.forEach(function (p) { pm[p.id] = p; }); return surfacedWith(t, nextMap(), pm); }
+  function togglePin(t) { t.pin = !t.pin; save(); }
+  function filt(list) {
+    if (!S.projects.length) return list;
+    var pm = {}, nm = nextMap(); S.projects.forEach(function (p) { pm[p.id] = p; });
+    return list.filter(function (t) { return surfacedWith(t, nm, pm); });
+  }
+  function tasksOnAll(ds) { return S.tasks.filter(function (t) { return occurs(t, ds); }).sort(byTime); }
+  function tasksOn(ds) { return filt(tasksOnAll(ds)); }
   function byTime(a, b) { return (a.time || '99:99').localeCompare(b.time || '99:99') || (b.prio || 0) - (a.prio || 0); }
   function overdue() {
     var td = today();
-    return S.tasks.filter(function (t) { return !isRep(t) && t.date && t.date < td && t.status !== 'done'; }).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    return filt(S.tasks.filter(function (t) { return !isRep(t) && t.date && t.date < td && t.status !== 'done'; })).sort(function (a, b) { return a.date.localeCompare(b.date); });
   }
   function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function areaOf(id) { return byId(S.areas, id); }
@@ -556,12 +598,18 @@
   }
 
   /* ---------- UI primitives ---------- */
+  /* The message lives in the browser's top layer (popover), so it shows ABOVE open dialogs instead of behind their backdrop.
+     It stays long enough to be read (about 60 ms per character, 4 to 10 seconds) and closes on a click. */
   function toast(msg) {
-    var t = $('#toast');
+    var t = $('#toast'); if (!t) return;
+    msg = String(msg == null ? '' : msg); if (!msg) return;
     t.textContent = msg; t.hidden = false;
+    try { if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } } catch (e) { /* older browsers: the fixed position still works outside dialogs */ }
     clearTimeout(toast.t);
-    toast.t = setTimeout(function () { t.hidden = true; }, 3200);
+    toast.t = setTimeout(hideToast, Math.max(4000, Math.min(10000, 2200 + msg.length * 60)));
   }
+  function hideToast() { var t = $('#toast'); if (!t) return; try { if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); } catch (e) { /* ignore */ } t.hidden = true; }
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.id === 'toast') { clearTimeout(toast.t); hideToast(); } });
   function modal(title, body, buttons, opts) {
     var dlg = h('dialog', { class: 'dlg' + (opts && opts.wide ? ' wide' : '') });
     var close = function () { dlg.close(); };
@@ -584,6 +632,43 @@
     modal(_t('c.0062'), h('p', { text: msg }), [{ label: _t('c.0063'), cls: 'ghost', fn: function () { } }, { label: _t('c.0064'), cls: 'danger', fn: ok }]);
   }
   /* fields: [{k,label,type,options,placeholder,full}] ; obj holds initial values */
+  function dfmt(s) { return s ? OS.i18n.date(parse(s), { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+  /* ---------- calendar date picker (the browser's own date box follows the browser language, not the app's) ---------- */
+  function datePick(init, ph0, onChange) {
+    var val = init || '', vy, vm, isOpen = false;
+    function setView(s) { var d = s ? parse(s) : new Date(); vy = d.getFullYear(); vm = d.getMonth(); }
+    setView(val);
+    var tg = h('button', { type: 'button', class: 'dp-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
+    var panel = h('div', { class: 'dp-panel', hidden: true, role: 'group' });
+    var wrap = h('div', { class: 'dp' }, tg, panel);
+    function label() { tg.replaceChildren(h('span', { text: val ? dfmt(val) : (ph0 || _t('lib.date.pick')) }), h('i', { 'aria-hidden': 'true', text: '▾' })); tg.classList.toggle('empty', !val); }
+    function set(s, close) { var ch = s !== val; val = s; label(); if (s) setView(s); if (close) toggle(false); else draw(); if (ch && onChange) onChange(val); }
+    function toggle(v) { isOpen = v == null ? !isOpen : v; panel.hidden = !isOpen; tg.setAttribute('aria-expanded', isOpen ? 'true' : 'false'); if (isOpen) { setView(val); draw(); } }
+    function draw() {
+      panel.replaceChildren();
+      var ws = +(S.settings.weekStart || 0), cy = new Date().getFullYear();
+      var ms = h('select', { 'aria-label': _t('lib.date.month') }), ys = h('select', { 'aria-label': _t('lib.date.year') });
+      for (var i = 0; i < 12; i++) { var o = h('option', { value: i, text: OS.i18n.date(new Date(2024, i, 1), { month: 'long' }) }); if (i === vm) o.selected = true; ms.append(o); }
+      for (var y = cy - 80; y <= cy + 10; y++) { var o2 = h('option', { value: y, text: fnum(y) }); if (y === vy) o2.selected = true; ys.append(o2); }
+      if (vy < cy - 80 || vy > cy + 10) { var o3 = h('option', { value: vy, text: fnum(vy) }); o3.selected = true; ys.append(o3); }
+      ms.addEventListener('change', function () { vm = +ms.value; draw(); }); ys.addEventListener('change', function () { vy = +ys.value; draw(); });
+      function step(dm) { vm += dm; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); }
+      panel.append(h('div', { class: 'dp-head' }, h('button', { type: 'button', class: 'dp-nav', 'aria-label': _t('lib.date.prev'), onclick: function () { step(-1); } }, h('span', { 'aria-hidden': 'true', text: '‹' })), ms, ys, h('button', { type: 'button', class: 'dp-nav', 'aria-label': _t('lib.date.next'), onclick: function () { step(1); } }, h('span', { 'aria-hidden': 'true', text: '›' }))));
+      var g = h('div', { class: 'dp-grid', role: 'grid' });
+      for (var k = 0; k < 7; k++) g.append(h('small', { class: 'dp-wd', text: OS.i18n.date(new Date(2024, 0, 7 + (ws + k) % 7), { weekday: 'short' }) }));
+      var first = new Date(vy, vm, 1), off = (first.getDay() - ws + 7) % 7, dim = new Date(vy, vm + 1, 0).getDate(), t0 = today();
+      for (var e = 0; e < off; e++) g.append(h('span'));
+      for (var d = 1; d <= dim; d++) (function (dd) {
+        var s = vy + '-' + p2(vm + 1) + '-' + p2(dd);
+        g.append(h('button', { type: 'button', class: 'dp-day' + (s === val ? ' sel' : '') + (s === t0 ? ' today' : ''), 'aria-pressed': s === val ? 'true' : 'false', 'aria-label': dfmt(s), text: fnum(dd), onclick: function () { set(s, true); } }));
+      })(d);
+      panel.append(g, h('div', { class: 'dp-foot' }, h('button', { type: 'button', class: 'btn ghost', onclick: function () { set(today(), true); } }, _t('lib.date.today')), h('button', { type: 'button', class: 'btn ghost', onclick: function () { set('', true); } }, _t('lib.date.clear'))));
+    }
+    tg.addEventListener('click', function () { toggle(); });
+    wrap.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && isOpen) { ev.stopPropagation(); ev.preventDefault(); toggle(false); tg.focus(); } });
+    Object.defineProperty(wrap, 'value', { get: function () { return val; } });
+    label(); return wrap;
+  }
   function form(title, fields, obj, onSave, onDelete) {
     var inputs = {};
     var grid = h('div', { class: 'fgrid' });
@@ -594,6 +679,8 @@
       else if (f.type === 'select') {
         el = h('select');
         f.options.forEach(function (o) { el.append(h('option', { value: o[0], text: o[1] })); });
+      } else if (f.type === 'date') {
+        el = datePick(val, f.placeholder);
       } else if (f.type === 'color') {
         el = h('input', { type: 'color' });
       } else if (f.type === 'check') {
@@ -601,9 +688,9 @@
       } else {
         el = h('input', { type: f.type || 'text', dir: f.type === 'text' || !f.type ? 'auto' : 'ltr', placeholder: f.placeholder || '', min: f.min, max: f.max, step: f.step });
       }
-      if (f.type === 'check') el.checked = !!val; else el.value = val;
+      if (f.type === 'check') el.checked = !!val; else if (f.type !== 'date') el.value = val;
       inputs[f.k] = el;
-      grid.append(h('label', { class: 'field' + (f.full ? ' full' : '') + (f.type === 'check' ? ' chk' : '') }, h('span', { text: f.label }), el));
+      grid.append(h(f.type === 'date' ? 'div' : 'label', { class: 'field' + (f.full ? ' full' : '') + (f.type === 'check' ? ' chk' : '') }, h('span', { text: f.label }), el));
     });
     var form = h('form', { class: 'form', onsubmit: function (e) { e.preventDefault(); submit(); } }, grid, h('button', { type: 'submit', hidden: true }));
     function submit() {
@@ -629,9 +716,9 @@
 
   /* ---------- pomodoro engine ---------- */
   var P = S.pomo;
-  function appName() { return (S.settings.name || _t('app.name')); }
+  function appName() { return _t('app.name'); }   /* the app name is fixed: it cannot be changed from Settings or by imported data */
   /* the name shown outside the app (tab title, notifications): Daftari, or the name the user typed */
-  function outName() { return (S.settings.name || 'Daftari'); }
+  function outName() { return 'Daftari'; }
   OS.appName = appName; OS.outName = outName; OS.parseQuick = parseQuick; OS.notifyTo = notifyTo; OS.quickHint = quickHint;
   function paintBrand() { var b = $('.brand b'); if (b) b.textContent = appName(); }
   OS.paintBrand = paintBrand;
@@ -1040,9 +1127,10 @@
       var el;
       if (f.type === 'textarea') el = h('textarea', { rows: 2, dir: 'auto' });
       else if (f.type === 'select') { el = h('select'); f.options.forEach(function (o) { el.append(h('option', { value: o[0], text: o[1] })); }); }
+      else if (f.type === 'date') el = datePick(String(val));
       else el = h('input', { type: f.type || 'text', dir: f.type ? 'ltr' : 'auto', min: f.type === 'number' ? 0 : null });
-      el.value = String(val); inputs[f.k] = el;
-      grid.append(h('label', { class: 'field' + (f.full ? ' full' : '') }, h('span', { text: f.label }), el));
+      if (f.type !== 'date') el.value = String(val); inputs[f.k] = el;
+      grid.append(h(f.type === 'date' ? 'div' : 'label', { class: 'field' + (f.full ? ' full' : '') }, h('span', { text: f.label }), el));
     });
     var foot = h('div', { class: 'dlg-foot' });
     if (onDelete) foot.append(h('button', { class: 'btn danger', type: 'button', onclick: onDelete }, _t('c.0066')));
@@ -1067,13 +1155,13 @@
     var f = {};
     f.skill = h('select'); skillOptions().forEach(function (o) { f.skill.append(h('option', { value: o[0], text: o[0] ? o[1] : _t('c.0164') })); });
     f.skill.value = preset.skillId || '';
-    f.date = h('input', { type: 'date', value: today(), dir: 'ltr' });
+    f.date = datePick(today());
     f.h = h('input', { type: 'number', min: 0, max: 24, value: 1, dir: 'ltr' });
     f.m = h('input', { type: 'number', min: 0, max: 59, value: 0, dir: 'ltr' });
     f.note = h('input', { type: 'text', dir: 'auto', placeholder: _t('c.0165') });
     var box = h('div', null, h('div', { class: 'fgrid' },
       h('label', { class: 'field' }, h('span', { text: _t('c.0166') }), f.skill),
-      h('label', { class: 'field' }, h('span', { text: _t('c.0148') }), f.date),
+      h('div', { class: 'field' }, h('span', { text: _t('c.0148') }), f.date),
       h('label', { class: 'field' }, h('span', { text: _t('c.0167') }), f.h),
       h('label', { class: 'field' }, h('span', { text: _t('c.0168') }), f.m),
       h('label', { class: 'field full' }, h('span', { text: _t('c.0134') }), f.note)),
@@ -1093,7 +1181,7 @@
   OS.u = {
     $: $, h: h, svg: svg, uid: uid, clamp: clamp, DAYS: DAYS, DAYS_S: DAYS_S, MONTHS: MONTHS, num: fnum, ymd: ymd, parse: parse, today: today, addDays: addDays,
     weekStart: weekStart, nice: nice, fmtMin: fmtMin, hours: hours, p2: p2, occurs: occurs, isDone: isDone, toggleTask: toggleTask, isRep: isRep,
-    tasksOn: tasksOn, overdue: overdue, byId: byId, areaOf: areaOf, skillMinutes: skillMinutes, minutesByDay: minutesByDay, habitStreak: habitStreak,
+    tasksOn: tasksOn, tasksOnAll: tasksOnAll, datePick: datePick, nextOf: nextOf, surfaced: surfaced, surfacedOnly: filt, curPhase: curPhaseOf, togglePin: togglePin, overdue: overdue, byId: byId, areaOf: areaOf, skillMinutes: skillMinutes, minutesByDay: minutesByDay, habitStreak: habitStreak,
     toast: toast, modal: modal, confirmBox: confirmBox, form: form, quickAdd: quickAdd, capture: capture, editTask: editTask, addTask: addTask, taskFields: taskFields,
     openStudy: openStudy, remindOptions: remindOptions, fmtLead: fmtLead, areaOptions: areaOptions, projectOptions: projectOptions, skillOptions: skillOptions, AREA_COLORS: AREA_COLORS,
     weekOrder: weekOrder, dayIdx: dayIdx, isoWeek: isoWeek, weeksInYear: weeksInYear, weekNo: weekNo, isoMonday: isoMonday, timeInfo: timeInfo,
@@ -1157,7 +1245,7 @@
     applyTheme(); paintBrand(); document.title = outName(); snapshot(); lastDay = today(); writeHb();
     var nav = $('#nav');
     /* an empty name means "use the app name of the current language"; older data stored the default of that day */
-    if (/^(نَ?سَ?ق|دفتري|Daftari)$/.test(S.settings.name || '')) { S.settings.name = ''; save(); paintBrand(); }
+    if (S.settings.name) { S.settings.name = ''; save(); paintBrand(); }
     var gs = gstate();
     nav.append(navLink('today'));
     GROUPS.forEach(function (g) {

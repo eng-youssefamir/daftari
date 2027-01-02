@@ -12,9 +12,10 @@
   function setCfg(c) { try { if (c) localStorage.setItem(KEYSTORE, JSON.stringify(c)); else localStorage.removeItem(KEYSTORE); } catch (e) { /* ignore */ } }
   var msgs = [], hist = [], busy = false, slow = false;   /* msgs: what is shown. hist: neutral turns, converted per provider. both live for this tab only */
 
+  var REQ_TO = 0;   /* per-call timeout in ms while a fast call is running (see raw) */
   function req(url, headers, body) {
     headers = Object.assign({ 'Content-Type': 'application/json' }, headers);
-    var ac = window.AbortController ? new AbortController() : null, to = ac && setTimeout(function () { ac.abort(); }, 50000);
+    var ac = window.AbortController ? new AbortController() : null, to = ac && setTimeout(function () { ac.abort(); }, REQ_TO || 50000);
     return fetch(url, { method: body ? 'POST' : 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, signal: ac ? ac.signal : undefined }).then(function (r) {
       clearTimeout(to);
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error((j.error && (j.error.message || j.error)) || 'HTTP ' + r.status); e.status = r.status; throw e; } return j; });
@@ -56,13 +57,19 @@
         var body = { systemInstruction: { parts: [{ text: sys }] }, contents: contents, generationConfig: { temperature: opt.temp == null ? 0.6 : opt.temp, maxOutputTokens: opt.max || 2048 } };
         if (tools.length) body.tools = [{ functionDeclarations: tools.map(function (t) { return { name: t.name, description: t.description, parameters: up(t.schema) }; }) }];
         /* thinking makes answers slow and eats the token budget: switch it off when the model allows it */
-        if (!PROVIDERS.gemini.noThinkCfg) body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        return req(url, hd, body).catch(function (e) {
-          if (e.status === 400 && body.generationConfig.thinkingConfig) { PROVIDERS.gemini.noThinkCfg = true; delete body.generationConfig.thinkingConfig; return req(url, hd, body); }
-          throw e;
-        }).then(function (j) {
+        /* newer Gemini models reject thinkingBudget 0 and use thinkingLevel instead: try the budget, then the level, then nothing; remember what worked */
+        var G = PROVIDERS.gemini, modes = [{ thinkingBudget: 0 }, { thinkingLevel: 'minimal' }, null];
+        var mi = G.thinkMode == null ? 0 : G.thinkMode;
+        function attempt() {
+          if (modes[mi]) body.generationConfig.thinkingConfig = modes[mi]; else delete body.generationConfig.thinkingConfig;
+          return req(url, hd, body).then(function (j) { G.thinkMode = mi; return j; }, function (e) {
+            if (e.status === 400 && mi < modes.length - 1 && !/api key|API_KEY/i.test(e.message || '')) { mi++; return attempt(); }
+            throw e;
+          });
+        }
+        return attempt().then(function (j) {
           var cand = j.candidates && j.candidates[0], parts = (cand && cand.content && cand.content.parts) || [];
-          if (!parts.length) return { text: cand && cand.finishReason === 'SAFETY' ? _t('a.0015') : (cand && cand.finishReason === 'MAX_TOKENS' ? _t('a.0016') : ''), calls: [], raw: null };
+          if (!parts.length) return { text: cand && cand.finishReason === 'SAFETY' ? _t('a.0015') : (cand && cand.finishReason === 'MAX_TOKENS' ? _t('a.0016') : ''), calls: [], raw: null, bad: cand && cand.finishReason === 'SAFETY' ? 'safety' : (cand && cand.finishReason === 'MAX_TOKENS' ? 'max' : 'empty') };
           return { text: parts.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join('').trim(), calls: parts.filter(function (p) { return p.functionCall; }).map(function (p) { return { id: p.functionCall.name, name: p.functionCall.name, args: p.functionCall.args || {} }; }), raw: parts };
         });
       }
@@ -117,7 +124,7 @@
   function clip(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, n || 80); }
   function areaName(id) { var a = U.areaOf(id); return a ? a.name : ''; }
   function shares() { var c = cfg(); return !c || c.share !== false; }   /* titles of tasks / notes etc. are shared unless the person switches it off */
-  function appName() { return clip((S().settings && S().settings.name) || _t('app.name'), 30); }
+  function appName() { return _t('app.name'); }
   function context() {
     var st = S(), I = OS.ins, td = U.today(), cf = I.cfg(), ev = I.evaluate(U.addDays(td, -6), td), P = I.profile(14);
     var weekHits = function (hb) { var n = 0; for (var i = 0; i < 7; i++) if (hb.log && hb.log[U.addDays(td, -i)]) n++; return n; };
@@ -409,7 +416,7 @@
       (function go() {
         P.call(c, sys, turns, tools, opt).then(ok, function (e) {
           var s = e && e.status, transient = s === 429 || s === 500 || s === 503 || s === 529 || (e && e.timeout);
-          if (transient && n < 2 && !(s === 429 && /quota|billing|credit/i.test(e.message || ''))) { n++; setTimeout(go, n * 2000); } else no(e);
+          if (transient && n < (opt && opt.retries != null ? opt.retries : 2) && !(s === 429 && /quota|billing|credit/i.test(e.message || ''))) { n++; setTimeout(go, (opt && opt.fast ? 700 : 2000) * n); } else no(e);
         });
       })();
     });
@@ -534,8 +541,19 @@
       body.append(h('p', { class: 'ai-m err', text: e.bad ? _t('a.0175') : errText(e) }), h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: function () { dlg.close(); } }, _t('a.0176'))));
     });
   }
-  function raw(sys, text, o) { var c = cfg(), P = c && PROVIDERS[c.provider]; if (!P) return Promise.reject(new Error('no provider'));
-    if (OS.pro) { var qq = OS.pro.aiCheck(); if (!qq.ok) { OS.pro.paywall('ai'); return Promise.reject(new Error('quota')); } OS.pro.aiUse(); } return callRetry(P, c, sys, [{ role: 'user', text: String(text).slice(0, 12000) }], [], { max: (o && o.max) || 4096, temp: (o && o.temp) || 0.3 }).then(function (r) { return r.text; }); }
+  /* raw(system, text, { max, temp, fast, timeout, strict, retries })
+     fast: short answer wanted quickly (shorter timeout, one quick retry). strict: reject instead of returning a "blocked / too long / empty" notice as if it were the answer. */
+  function raw(sys, text, o) {
+    o = o || {}; var c = cfg(), P = c && PROVIDERS[c.provider]; if (!P) return Promise.reject(new Error('no provider'));
+    if (OS.pro) { var qq = OS.pro.aiCheck(); if (!qq.ok) { OS.pro.paywall('ai'); return Promise.reject(new Error('quota')); } OS.pro.aiUse(); }
+    var opt = { max: o.max || 4096, temp: o.temp == null ? 0.3 : o.temp, fast: !!o.fast, retries: o.retries != null ? o.retries : (o.fast ? 1 : 2) };
+    if (o.timeout) REQ_TO = o.timeout;
+    return callRetry(P, c, sys, [{ role: 'user', text: String(text).slice(0, 12000) }], [], opt).then(function (r) {
+      REQ_TO = 0;
+      if (o.strict && (r.bad || !String(r.text || '').trim())) { var e = new Error(r.bad || 'empty'); e.bad = r.bad || 'empty'; throw e; }
+      return r.text;
+    }, function (e) { REQ_TO = 0; throw e; });
+  }
   OS.ai = { raw: raw, parseJSON: parseJSON, noKey: noKey, organizeFlow: organizeFlow, ready: function () { var c = cfg(); return !!(c && PROVIDERS[c.provider]); }, label: function () { var c = cfg(); return c && PROVIDERS[c.provider] ? PROVIDERS[c.provider].label.replace(/ \(.*/, '') : ''; } };
 
 

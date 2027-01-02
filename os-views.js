@@ -128,7 +128,7 @@
   }
   function pickFocus(td) {
     var cur = (S().focus[td] || []).slice(), seen = {}, cands = [];
-    U.tasksOn(td).concat(U.overdue(), S().tasks.filter(function (t) { return !U.isRep(t) && !t.date && t.status !== 'done'; })).forEach(function (t) {
+    U.tasksOn(td).concat(U.overdue(), S().tasks.filter(function (t) { return !U.isRep(t) && !t.date && t.status !== 'done' && U.surfaced(t); })).forEach(function (t) {
       if (!seen[t.id] && !U.isDone(t, td)) { seen[t.id] = 1; cands.push(t); }
     });
     var box = h('div', { class: 'tlist' });
@@ -501,11 +501,14 @@
     var seg = h('div', { class: 'seg' });
     [['open', _t('v.0110')], ['today', _t('v.0026')], ['done', _t('v.0111')], ['all', _t('v.0112')]].forEach(function (f) { seg.append(btn(f[1], function () { tf.filter = f[0]; rerender(); }, tf.filter === f[0] ? 'on' : '')); });
     root.append(h('div', { class: 'toolbar' }, seg, area, q));
-    var td = U.today(), all = S().tasks.filter(function (t) {
+    var td = U.today(), base = S().tasks.filter(function (t) {
       if (tf.area && t.areaId !== tf.area) return false;
       if (tf.q && (t.title + ' ' + t.notes).toLowerCase().indexOf(tf.q.toLowerCase()) < 0) return false;
       return true;
     });
+    var all = tf.showAll ? base : U.surfacedOnly(base), hid = base.length - all.length;
+    if (hid > 0 || tf.showAll) root.append(h('div', { class: 'tk-hid' }, h('span', { class: 'muted', text: tf.showAll ? _t('tk.allShown') : _t('tk.hidden', { n: OS.i18n.num(hid) }) }),
+      btn(tf.showAll ? _t('tk.hideBtn') : _t('tk.showBtn'), function () { tf.showAll = !tf.showAll; rerender(); })));
     function sec(title, arr, ds, cls) {
       if (!arr.length) return;
       var l = h('div', { class: 'tlist' }); arr.forEach(function (t) { l.append(taskRow(t, ds || t.date || td)); });
@@ -581,27 +584,46 @@
   }
 
   /* ================= HABITS ================= */
+  function bestStreak(x) {
+    var ks = Object.keys(x.log).filter(function (k) { return x.log[k]; }).sort(), best = 0, run = 0, prev = '';
+    ks.forEach(function (k) { run = prev && U.addDays(prev, 1) === k ? run + 1 : 1; if (run > best) best = run; prev = k; });
+    return best;
+  }
+  var hf = { when: 'all' };
   V.habits = function (root) {
     root.append(head(_t('v.0072'), _t('v.0136'), [btn(_t('v.0137'), function () { editHabit(); }, 'primary')]));
     if (!S().habits.length) { root.append(empty(_t('v.0138'), btn(_t('v.0139'), function () { editHabit(); }, 'primary'))); return; }
-    var td = U.today(), days = []; for (var i = 13; i >= 0; i--) days.push(U.addDays(td, -i));
-    var wrap = h('div', { class: 'htable' });
-    var hd = h('div', { class: 'hrow hh' }, h('span', { class: 'hn' }), h('span', { class: 'hd' }, days.map(function (d) { return h('i', { class: d === td ? 'tdy' : '', text: U.parse(d).getDate(), title: U.nice(d) }); })), h('span', { class: 'hs', text: _t('v.0140') }), h('span', { class: 'hs', text: _t('v.0141') }));
-    wrap.append(hd);
-    S().habits.forEach(function (x) {
-      var rate = 0; for (var j = 0; j < 30; j++) if (x.log[U.addDays(td, -j)]) rate++;
-      wrap.append(h('div', { class: 'hrow' }, h('button', { class: 'hn', type: 'button', onclick: function () { editHabit(x); } }, h('span', { text: x.name, dir: 'auto' }), h('small', { class: 'muted', text: _t('v.0142',{weekHits:weekHits(x), target:x.target || 7}) }), areaChip(x.areaId)),
-        h('span', { class: 'hd' }, days.map(function (d) { return h('button', { class: 'hbox' + (x.log[d] ? ' on' : '') + (d === td ? ' tdy' : ''), type: 'button', 'aria-label': x.name + ' ' + U.nice(d), 'aria-pressed': String(!!x.log[d]), onclick: function () { if (x.log[d]) delete x.log[d]; else x.log[d] = 1; save(); rerender(); } }); })),
-        h('span', { class: 'hs', text: U.habitStreak(x) ? '🔥 ' + U.habitStreak(x) : '0' }), h('span', { class: 'hs', text: Math.round(rate / 30 * 100) + '%' })));
+    var td = U.today(), N = OS.i18n.num, hb = S().habits;
+    var done = hb.filter(function (x) { return x.log[td]; }).length;
+    var rate = 0; hb.forEach(function (x) { for (var j = 0; j < 30; j++) if (x.log[U.addDays(td, -j)]) rate++; });
+    var top = Math.max.apply(null, hb.map(function (x) { return U.habitStreak(x); }).concat([0]));
+    root.append(h('div', { class: 'stats hb-stats' }, stat(_t('v.0026'), N(done) + '/' + N(hb.length), null, hb.length ? done / hb.length * 100 : null), stat(_t('hb.rate30'), N(Math.round(rate / (hb.length * 30) * 100)) + '%'), stat(_t('hb.topStreak'), '🔥 ' + N(top))));
+    var seg = h('div', { class: 'seg' });
+    [['all', _t('v.0112')], ['morning', _t('hb.w.morning')], ['afternoon', _t('hb.w.afternoon')], ['evening', _t('hb.w.evening')], ['any', _t('hb.w.any')]].forEach(function (f) { seg.append(btn(f[1], function () { hf.when = f[0]; rerender(); }, hf.when === f[0] ? 'on' : '')); });
+    root.append(h('div', { class: 'toolbar' }, seg));
+    var days = []; for (var i = 13; i >= 0; i--) days.push(U.addDays(td, -i));
+    var list = hb.filter(function (x) { return hf.when === 'all' || (x.when || 'any') === hf.when; });
+    if (!list.length) root.append(empty(_t('hb.none')));
+    var g = h('div', { class: 'hb-cards' });
+    list.forEach(function (x) {
+      var r30 = 0; for (var j = 0; j < 30; j++) if (x.log[U.addDays(td, -j)]) r30++;
+      var wk = weekHits(x), tg = x.target || 7, st = U.habitStreak(x), on = !!x.log[td];
+      var tick = h('button', { class: 'hb-tick' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), 'aria-label': x.name + ' ' + U.nice(td), onclick: function () { if (on) delete x.log[td]; else x.log[td] = 1; save(); rerender(); } }, on ? '✓' : '');
+      g.append(h('div', { class: 'hb-card' + (on ? ' done' : '') },
+        h('div', { class: 'hb-h' }, tick, h('div', { class: 'hb-t' }, h('b', { text: x.name, dir: 'auto' }), h('div', { class: 'hb-tags' }, areaChip(x.areaId), x.when && x.when !== 'any' ? h('span', { class: 'tag', text: _t('hb.w.' + x.when) }) : null)),
+          h('button', { class: 'mini', type: 'button', onclick: function () { editHabit(x); } }, _t('v.0049'))),
+        h('div', { class: 'hb-w' }, bar(Math.min(100, wk / tg * 100)), h('small', { class: 'muted', text: _t('v.0142', { weekHits: wk, target: tg }) })),
+        h('div', { class: 'hb-days' }, days.map(function (d) { return h('button', { class: 'hbox' + (x.log[d] ? ' on' : '') + (d === td ? ' tdy' : ''), type: 'button', title: U.nice(d), 'aria-label': x.name + ' ' + U.nice(d), 'aria-pressed': String(!!x.log[d]), onclick: function () { if (x.log[d]) delete x.log[d]; else x.log[d] = 1; save(); rerender(); } }, U.parse(d).getDate()); })),
+        h('div', { class: 'hb-f' }, h('span', { text: '🔥 ' + N(st) }), h('span', { class: 'muted', text: _t('hb.best', { n: N(bestStreak(x)) }) }), h('span', { class: 'muted', text: N(Math.round(r30 / 30 * 100)) + '%' }))));
     });
-    root.append(h('div', { class: 'card' }, wrap));
+    root.append(g);
   };
   function weekHits(x) { var n = 0, ws = U.weekStart(U.today()); for (var i = 0; i < 7; i++) if (x.log[U.addDays(ws, i)]) n++; return n; }
   function editHabit(x) {
     var isNew = !x; if (isNew && OS.pro && !OS.pro.gate('habit')) return; x = x || { name: '', areaId: '', target: 7 };
-    U.form(isNew ? _t('v.0143') : _t('v.0144'), [{ k: 'name', label: _t('v.0145'), full: true }, { k: 'areaId', label: _t('v.0131'), type: 'select', options: U.areaOptions() }, { k: 'target', label: _t('v.0146'), type: 'number', min: 1, max: 7, def: 7 }, { k: 'remindAt', label: _t('rm.habitAt'), type: 'time' }], x, function (o) {
+    U.form(isNew ? _t('v.0143') : _t('v.0144'), [{ k: 'name', label: _t('v.0145'), full: true }, { k: 'areaId', label: _t('v.0131'), type: 'select', options: U.areaOptions() }, { k: 'target', label: _t('v.0146'), type: 'number', min: 1, max: 7, def: 7 }, { k: 'when', label: _t('hb.when'), type: 'select', options: [['any', _t('hb.w.any')], ['morning', _t('hb.w.morning')], ['afternoon', _t('hb.w.afternoon')], ['evening', _t('hb.w.evening')]], def: 'any' }, { k: 'remindAt', label: _t('rm.habitAt'), type: 'time' }], x, function (o) {
       if (!o.name) return false;
-      if (isNew) S().habits.push({ id: U.uid(), name: o.name, areaId: o.areaId, remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7), log: {} }); else Object.assign(x, o, { remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7) });
+      if (isNew) S().habits.push({ id: U.uid(), name: o.name, areaId: o.areaId, when: o.when || 'any', remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7), log: {} }); else Object.assign(x, o, { remindAt: o.remindAt || '', target: U.clamp(+o.target || 7, 1, 7) });
       save(); rerender();
     }, isNew ? null : function () { S().habits.splice(S().habits.indexOf(x), 1); save(); });
   }
@@ -888,7 +910,37 @@
       var ts = S().tasks.filter(function (x) { return x.projectId === g.projectId; }), dn = ts.filter(function (x) { return x.status === 'done'; }).length;
       return { pct: ts.length ? dn / ts.length * 100 : 0, text: _t('v.0126',{dn:dn, tsCount:ts.length}) };
     }
+    if (g.ms && g.ms.length) { var md = g.ms.filter(function (m) { return m.done; }).length; return { pct: md / g.ms.length * 100, text: _t('gl.msOf', { d: md, n: g.ms.length }) }; }
     return { pct: g.progress || 0, text: (g.progress || 0) + '%' };
+  }
+  var gf = { f: 'active' };
+  function goalDone(x) { return goalProg(x).pct >= 100; }
+  function ringSvg(pct, color) {
+    var R = 26, C = 2 * Math.PI * R, v = U.clamp(pct, 0, 100) / 100;
+    return svg('svg', { viewBox: '0 0 64 64', class: 'gl-ring', 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 32, r: R, class: 'gl-rb' }),
+      svg('circle', { cx: 32, cy: 32, r: R, class: 'gl-rf', stroke: color || 'var(--accent)', 'stroke-dasharray': C.toFixed(1), 'stroke-dashoffset': (C * (1 - v)).toFixed(1), transform: 'rotate(-90 32 32)' }),
+      svg('text', { x: 32, y: 37, 'text-anchor': 'middle', class: 'gl-rt' }, Math.min(100, Math.round(pct)) + ''));
+  }
+  function nextStepRow(x) {
+    var p = U.byId(S().projects, x.projectId); if (!p) return null;
+    var t = U.nextOf(p.id);
+    if (!t) return h('div', { class: 'gl-next none' }, h('span', { text: S().tasks.some(function (k) { return k.projectId === p.id; }) ? _t('gl.allDone') : _t('gl.noSteps') }), btn(_t('gl.open'), function () { OS.go('projects/' + p.id); }));
+    var cb = h('button', { type: 'button', class: 'cb', 'aria-label': t.title, onclick: function () { U.toggleTask(t, U.today()); rerender(); } });
+    return h('div', { class: 'gl-next' }, h('small', { class: 'muted', text: _t('gl.next') }), h('div', { class: 'gl-nr' }, cb, h('b', { text: t.title, dir: 'auto' }), t.date ? h('span', { class: 'tag' + (t.date < U.today() ? ' hot' : ''), text: U.nice(t.date) }) : null),
+      btn(_t('gl.open'), function () { OS.go('projects/' + p.id); }));
+  }
+  function milestones(x) {
+    x.ms = x.ms || [];
+    var box = h('div', { class: 'gl-ms' });
+    x.ms.forEach(function (m) {
+      var cb = h('button', { type: 'button', class: 'cb' + (m.done ? ' on' : ''), 'aria-pressed': String(!!m.done), 'aria-label': m.t, onclick: function () { m.done = !m.done; save(); rerender(); } }, m.done ? '✓' : '');
+      box.append(h('div', { class: 'gl-m' + (m.done ? ' done' : '') }, cb, h('span', { text: m.t, dir: 'auto' }),
+        h('button', { type: 'button', class: 'mini', 'aria-label': _t('v.0183'), onclick: function () { x.ms.splice(x.ms.indexOf(m), 1); save(); rerender(); } }, '✕')));
+    });
+    var inp = h('input', { type: 'text', dir: 'auto', placeholder: _t('gl.addMs'), 'aria-label': _t('gl.addMs'), maxlength: '120' });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var v = inp.value.trim(); if (!v) return; x.ms.push({ id: U.uid(), t: v, done: false }); save(); rerender(); } });
+    box.append(h('div', { class: 'gl-add' }, inp));
+    return box;
   }
   V.goals = function (root) {
     root.append(head(_t('v.0296'), _t('v.0297'), [btn(_t('v.0298'), function () { editEvent(); }), btn(_t('v.0299'), function () { editGoal(); }, 'primary')]));
@@ -903,21 +955,30 @@
       });
       root.append(eg);
     }
-    if (!S().goals.length) root.append(empty(_t('v.0305'), btn(_t('v.0306'), function () { editGoal(); }, 'primary')));
-    var g = h('div', { class: 'cards' });
-    S().goals.forEach(function (x) {
-      var p = goalProg(x), a = U.areaOf(x.areaId), d = x.deadline ? daysTo(x.deadline) : null, done = p.pct >= 100;
+    if (!S().goals.length) { root.append(empty(_t('v.0305'), btn(_t('v.0306'), function () { editGoal(); }, 'primary'))); return; }
+    var nd = S().goals.filter(goalDone).length, na = S().goals.length - nd;
+    var late = S().goals.filter(function (x) { return !goalDone(x) && x.deadline && daysTo(x.deadline) < 0; }).length;
+    var seg = h('div', { class: 'seg' });
+    [['active', _t('gl.f.active') + ' ' + OS.i18n.num(na)], ['done', _t('gl.f.done') + ' ' + OS.i18n.num(nd)], ['all', _t('v.0112')]].forEach(function (f) { seg.append(btn(f[1], function () { gf.f = f[0]; rerender(); }, gf.f === f[0] ? 'on' : '')); });
+    root.append(h('div', { class: 'toolbar' }, seg, late ? h('span', { class: 'tag hot', text: _t('gl.late', { n: OS.i18n.num(late) }) }) : null));
+    var list = S().goals.filter(function (x) { return gf.f === 'all' || (gf.f === 'done') === goalDone(x); });
+    list.sort(function (a, b) { return (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
+    if (!list.length) root.append(empty(_t('gl.none')));
+    var g = h('div', { class: 'cards gl-cards' });
+    list.forEach(function (x) {
+      var p = goalProg(x), a = U.areaOf(x.areaId), d = x.deadline ? daysTo(x.deadline) : null, done = p.pct >= 100, col = a ? a.color : 'var(--accent)';
       var extra = null;
-      if (!x.type || x.type === 'manual') {
+      if ((!x.type || x.type === 'manual') && !(x.ms && x.ms.length)) {
         var r = h('input', { type: 'range', min: 0, max: 100, step: 5, value: x.progress || 0, 'aria-label': _t('v.0308',{title:x.title}) });
         r.addEventListener('change', function () { x.progress = +r.value; save(); rerender(); });
         extra = r;
       }
-      g.append(h('div', { class: 'scard goal' + (done ? ' done' : ''), style: { '--c': a ? a.color : 'var(--accent)' } },
-        h('div', { class: 'sh' }, h('h3', { text: x.title, dir: 'auto' }), h('button', { class: 'mini', type: 'button', onclick: function () { editGoal(x); } }, _t('v.0049'))),
-        areaChip(x.areaId), bar(p.pct, a && a.color),
-        h('div', { class: 'srow' }, h('span', { text: p.text }), h('b', { text: Math.min(100, Math.round(p.pct)) + '%' })), extra,
-        d != null ? h('small', { class: d < 0 && !done ? 'bad' : 'muted', text: done ? _t('v.0309') : d < 0 ? _t('v.0311',{v:-d}) : _t('v.0314',{d:d, nice:U.nice(x.deadline)}) }) : (done ? h('small', { class: 'muted', text: _t('v.0309') }) : null)));
+      var dl = d == null ? null : h('span', { class: 'tag' + (d < 0 && !done ? ' hot' : ''), text: done ? _t('v.0309') : d < 0 ? _t('v.0311',{v:-d}) : _t('v.0314',{d:d, nice:U.nice(x.deadline)}) });
+      g.append(h('div', { class: 'scard goal gl' + (done ? ' done' : ''), style: { '--c': col } },
+        h('div', { class: 'gl-top' }, ringSvg(p.pct, col), h('div', { class: 'gl-tt' }, h('h3', { text: x.title, dir: 'auto' }), h('small', { class: 'muted', text: p.text }), h('div', { class: 'gl-tags' }, areaChip(x.areaId), dl)),
+          h('button', { class: 'mini', type: 'button', onclick: function () { editGoal(x); } }, _t('v.0049'))),
+        x.type === 'project' ? nextStepRow(x) : null,
+        (!x.type || x.type === 'manual') ? milestones(x) : null, extra));
     });
     root.append(g);
   };
@@ -947,7 +1008,7 @@
   /* ================= WEEKLY REVIEW ================= */
   function rangeStats(from, to) {
     var days = Math.round((U.parse(to) - U.parse(from)) / 864e5) + 1, done = 0, per = {}, pom = 0, hb = 0, moods = [], sd = {}, planned = 0, byDay = {};
-    for (var i = 0; i < days; i++) { var d0 = U.addDays(from, i); planned += U.tasksOn(d0).length; }
+    for (var i = 0; i < days; i++) { var d0 = U.addDays(from, i); planned += U.tasksOnAll(d0).length; }
     S().tasks.forEach(function (t) {
       if (U.isRep(t)) (t.doneDates || []).forEach(function (d) { if (d >= from && d <= to) { done++; byDay[d] = (byDay[d] || 0) + 1; } });
       else if (t.status === 'done' && t.doneAt) { var d = U.ymd(new Date(t.doneAt)); if (d >= from && d <= to) { done++; byDay[d] = (byDay[d] || 0) + 1; } }
@@ -1250,9 +1311,6 @@
       i.addEventListener('change', function () { st[k] = U.clamp(Math.round(+i.value) || a, a, b); i.value = st[k]; save(); if (after) after(); });
       return h('label', { class: 'field' }, h('span', { text: label + (unit ? ' (' + unit + ')' : '') }), i);
     }
-    var nm = h('input', { type: 'text', value: st.name || '', dir: 'auto', maxlength: 24, placeholder: _t('app.name'), 'aria-label': _t('v.0522') });
-    nm.addEventListener('change', function () { st.name = nm.value.trim(); save(); OS.paintBrand(); document.title = OS.outName(); });
-    root.append(card(_t('v.0129'), h('div', { class: 'fgrid' }, h('label', { class: 'field' }, h('span', { text: _t('v.0524') }), nm), h('p', { class: 'muted', text: _t('v.0525') }))));
     root.append(profileCard());
     if (OS.sync) root.append(OS.sync.card());
     if (OS.pro) root.append(OS.pro.card());

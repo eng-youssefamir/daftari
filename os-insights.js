@@ -75,7 +75,7 @@
     var K = cfg(), W = K.weights, days = Math.round((U.parse(end) - U.parse(from)) / 864e5) + 1, c = {}, why = {}, i, d;
     /* tasks due in the period */
     var due = 0, done = 0;
-    for (i = 0; i < days; i++) { d = U.addDays(from, i); U.tasksOn(d).forEach(function (t) { due++; if (U.isDone(t, d)) done++; }); }
+    for (i = 0; i < days; i++) { d = U.addDays(from, i); U.tasksOnAll(d).forEach(function (t) { due++; if (U.isDone(t, d)) done++; }); }
     if (due) { c.tasks = done / due * 100; why.tasks = _t('i.0134',{done:done, due:due}); }
     /* study volume + consistency */
     var sess = st.sessions.filter(function (x) { return x.date >= from && x.date <= end; }), mins = sess.reduce(function (n, x) { return n + x.minutes; }, 0), sd = {};
@@ -116,7 +116,7 @@
     Object.keys(c).forEach(function (k) { sw += W[k]; sc += W[k] * c[k]; });
     sw = sw || 0;
     var active = {}; sess.forEach(function (x) { active[x.date] = 1; });
-    for (i = 0; i < days; i++) { d = U.addDays(from, i); if (U.tasksOn(d).some(function (t) { return U.isDone(t, d); })) active[d] = 1; if (Object.keys(st.habits).length && st.habits.some(function (h) { return h.log[d]; })) active[d] = 1; }
+    for (i = 0; i < days; i++) { d = U.addDays(from, i); if (U.tasksOnAll(d).some(function (t) { return U.isDone(t, d); })) active[d] = 1; if (Object.keys(st.habits).length && st.habits.some(function (h) { return h.log[d]; })) active[d] = 1; }
     var activeDays = Object.keys(active).length;
     return { from: from, to: end, days: days, score: sw ? sc / sw : null, comp: c, why: why, weight: sw, confidence: Math.round(Math.min(1, sw / 70) * Math.min(1, activeDays / Math.min(days, 4)) * 100),
       mins: mins, sessions: sess, studyDays: studyDays, due: due, done: done, tx: tx, ratios: ratios, moods: moods, activeDays: activeDays, goal: goal };
@@ -197,7 +197,7 @@
     var st = S(), K = cfg(), W = K.weights, td = U.today();
     if (d > td) return null;
     var c = {}, why = {}, i;
-    var ts = U.tasksOn(d), due = ts.length, done = ts.filter(function (t) { return U.isDone(t, d); }).length;
+    var ts = U.tasksOnAll(d), due = ts.length, done = ts.filter(function (t) { return U.isDone(t, d); }).length;
     if (due) { c.tasks = done / due * 100; why.tasks = _t('i.0241',{done:done, due:due}); }
     var sess = st.sessions.filter(function (x) { return x.date === d; }), mins = sess.reduce(function (n, x) { return n + x.minutes; }, 0);
     var rest = K.restDays.indexOf(U.parse(d).getDay()) >= 0;
@@ -257,7 +257,7 @@
     st.areas.forEach(function (a) {
       var parts = [], why = [], mins = 0, due = 0, done = 0, hits = 0, need = 0, hn = 0;
       st.sessions.forEach(function (x) { if (x.date >= from && x.date <= td) { var sk = U.byId(st.skills, x.skillId); if (sk && sk.areaId === a.id) mins += x.minutes; } });
-      for (var i = 0; i < win; i++) { var d = U.addDays(from, i); U.tasksOn(d).forEach(function (t) { if (t.areaId === a.id) { due++; if (U.isDone(t, d)) done++; } }); }
+      for (var i = 0; i < win; i++) { var d = U.addDays(from, i); U.tasksOnAll(d).forEach(function (t) { if (t.areaId === a.id) { due++; if (U.isDone(t, d)) done++; } }); }
       st.habits.forEach(function (h) { if (h.areaId === a.id) { hn++; need += Math.max(1, (h.target || 7) / 7 * win); for (var k = 0; k < win; k++) if (h.log && h.log[U.addDays(from, k)]) hits++; } });
       if (a.goalH > 0) { var tg = a.goalH * 60 * win / 7; parts.push(Math.min(1, mins / tg)); why.push(_t('i.0270',{fmtMin:U.fmtMin(mins), fmtMin2:U.fmtMin(Math.round(tg))})); }
       if (a.goalT > 0) { var tt = a.goalT * win / 7; parts.push(Math.min(1, done / tt)); why.push(_t('i.0272',{done:done, tt:Math.round(tt * 10) / 10})); }
